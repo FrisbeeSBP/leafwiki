@@ -6,7 +6,7 @@ package usersettings
 import "time"
 
 // DefaultLanguage is the language assigned to a user who has never set one.
-const DefaultLanguage = "en"
+const DefaultLanguage = "ru"
 
 // DefaultDateFormat / DefaultTimeFormat mean "follow the active UI language"
 // — the value assigned to a user who has never picked an explicit format.

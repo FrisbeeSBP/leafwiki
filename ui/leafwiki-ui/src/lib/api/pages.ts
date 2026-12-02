@@ -18,6 +18,8 @@ export type PageMetadata = {
   }
 }
 
+export type PageVisibility = 'inherit' | 'public' | 'private'
+
 export type PageNode = {
   id: string
   title: string
@@ -28,6 +30,14 @@ export type PageNode = {
   children: PageNode[] | null
   kind: 'page' | 'section'
   pinned?: boolean
+  icon?: string
+  color?: string
+  visibility?: PageVisibility
+  effectiveVisibility?: 'public' | 'private'
+  readable?: boolean
+  canEdit?: boolean
+  allowedUsers?: string[]
+  allowedEditors?: string[]
   metadata?: PageMetadata // optional metadata, because older API responses may not have it
 }
 
@@ -41,6 +51,14 @@ export interface Page {
   properties?: Record<string, string>
   version: string
   kind: 'page' | 'section'
+  icon?: string
+  color?: string
+  visibility?: PageVisibility
+  effectiveVisibility?: 'public' | 'private'
+  readable?: boolean
+  canEdit?: boolean
+  allowedUsers?: string[]
+  allowedEditors?: string[]
   metadata?: PageMetadata // optional metadata, because older API responses may not have it
 }
 
@@ -288,4 +306,59 @@ export async function ensurePage(path: string, targetTitle: string) {
     method: 'POST',
     body: JSON.stringify({ path, title: targetTitle }),
   })
+}
+
+export async function updatePageAccess(
+  id: string,
+  payload: {
+    visibility: PageVisibility
+    allowedUsers: string[]
+    allowedEditors: string[]
+  },
+): Promise<Page> {
+  return await fetchWithAuth<Page>(`/api/pages/${id}/access`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updatePageAppearance(
+  id: string,
+  payload: { icon: string; color: string },
+): Promise<Page> {
+  return await fetchWithAuth<Page>(`/api/pages/${id}/appearance`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export type FrisbeeOAuthUser = {
+  id: string
+  username?: string
+  name?: string
+  email?: string
+  role?: string
+  avatar_url?: string
+}
+
+export async function searchOAuthUsers(
+  search: string,
+): Promise<FrisbeeOAuthUser[]> {
+  const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
+  const data = await fetchWithAuth<{ items?: FrisbeeOAuthUser[] }>(
+    `/api/auth/oauth/users${qs}`,
+  )
+  return Array.isArray(data?.items) ? data.items : []
+}
+
+export async function resolveOAuthUsersByIds(
+  ids: string[],
+): Promise<FrisbeeOAuthUser[]> {
+  if (ids.length === 0) return []
+  const data = await fetchWithAuth<FrisbeeOAuthUser[]>(
+    `/api/auth/oauth/users?ids=${encodeURIComponent(ids.join(','))}`,
+  )
+  return Array.isArray(data) ? data : []
 }

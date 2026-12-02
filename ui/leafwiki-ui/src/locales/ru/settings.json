@@ -1,0 +1,52 @@
+{
+  "exit": "Выйти из настроек",
+  "nav": {
+    "title": "Настройки",
+    "account": "Аккаунт"
+  },
+  "account": {
+    "pageTitle": "Аккаунт",
+    "avatar": {
+      "sectionTitle": "Фото профиля",
+      "sectionDescription": "Загрузите изображение, чтобы персонализировать ваш аккаунт.",
+      "currentLabel": "Текущее фото:",
+      "uploadButton": "Загрузить фото",
+      "deleteButton": "Удалить фото",
+      "hint": "Допустимые форматы: {{exts}}. Максимальный размер: {{size}}.",
+      "uploadSuccess": "Фото профиля загружено",
+      "uploadFailed": "Не удалось загрузить фото профиля",
+      "deleteSuccess": "Фото профиля удалено",
+      "deleteFailed": "Не удалось удалить фото профиля"
+    },
+    "passwordSectionTitle": "Пароль",
+    "passwordSectionDescription": "Измените свой пароль. Не забудьте его запомнить!",
+    "twoFactorSectionTitle": "Двухфакторная аутентификация",
+    "twoFactorSectionDescription": "Добавьте дополнительный уровень защиты для вашего аккаунта.",
+    "preferences": {
+      "sectionTitle": "Предпочтения",
+      "sectionDescription": "Настройки редактирования, синхронизируемые между вашими устройствами.",
+      "autoSaveLabel": "Включить автосохранение",
+      "autoSaveDescription": "Автоматически сохранять изменения во время редактирования страницы.",
+      "savedToast": "Настройка сохранена",
+      "autoSaveToggleError": "Не удалось обновить настройку автосохранения",
+      "languageLabel": "Язык",
+      "languageChangeError": "Не удалось обновить язык интерфейса",
+      "dateFormatLabel": "Формат даты",
+      "dateFormatChangeError": "Не удалось обновить формат даты",
+      "timeFormatLabel": "Формат времени",
+      "timeFormatChangeError": "Не удалось обновить формат времени",
+      "dateFormat": {
+        "locale": "Как в языке",
+        "iso": "2026-08-27",
+        "dmyDot": "27.08.2026",
+        "mdySlash": "08/27/2026",
+        "dmySlash": "27/08/2026"
+      },
+      "timeFormat": {
+        "locale": "Как в языке",
+        "h24": "24-часовой (14:30)",
+        "h12": "12-часовой (2:30 PM)"
+      }
+    }
+  }
+}

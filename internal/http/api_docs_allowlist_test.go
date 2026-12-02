@@ -16,6 +16,7 @@ var undocumentedAPIRouteLiteral = map[string]string{
 	"POST /api/auth/login/totp":             "auth: pending package documentation",
 	"POST /api/auth/logout":                 "auth: pending package documentation",
 	"GET /api/auth/me":                      "auth: pending package documentation",
+	"GET /api/auth/oauth/users":             "auth: Frisbee OAuth admin user lookup proxy",
 	"POST /api/auth/password/forgot":        "auth: pending package documentation",
 	"POST /api/auth/password/reset":         "auth: pending package documentation",
 	"POST /api/auth/refresh-token":          "auth: pending package documentation",
@@ -46,6 +47,8 @@ var undocumentedAPIRouteLiteral = map[string]string{
 	"GET /api/pages/{id}":                   "pages: pending package documentation",
 	"PUT /api/pages/{id}":                   "pages: pending package documentation",
 	"DELETE /api/pages/{id}":                "pages: pending package documentation",
+	"PUT /api/pages/{id}/access":            "pages: Frisbee granular visibility and ACL",
+	"PUT /api/pages/{id}/appearance":        "pages: Frisbee custom icon and color",
 	"PUT /api/pages/{id}/favorite":          "pages: pending package documentation",
 	"DELETE /api/pages/{id}/favorite":       "pages: pending package documentation",
 	"PUT /api/pages/{id}/move":              "pages: pending package documentation",
@@ -59,6 +62,7 @@ var undocumentedAPIRouteLiteral = map[string]string{
 	"POST /api/pages/{id}/revisions/{revisionId}/restore": "revisions: returns dto.Page, documented with pages (PR 10 of #1661)",
 
 	// branding (internal/wiki/branding)
+	"GET /api/icon-pack":           "auth: same-origin cached proxy for Frisbee Phosphor icon pack JSON",
 	"GET /api/branding":            "branding: pending package documentation",
 	"PUT /api/branding":            "branding: pending package documentation",
 	"POST /api/branding/favicon":   "branding: pending package documentation",

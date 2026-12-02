@@ -55,10 +55,12 @@ export function AvatarPanel() {
           {t('account.avatar.currentLabel')}
         </span>
         <Avatar className="h-16 w-16">
-          <AvatarImage
-            src={avatarUrl(user.id, avatarVersion)}
-            alt={user.username}
-          />
+          {(user.avatarUrl || !useConfigStore.getState().oauthEnabled) && (
+            <AvatarImage
+              src={user.avatarUrl || avatarUrl(user.id, avatarVersion)}
+              alt={user.username}
+            />
+          )}
           <AvatarFallback>{user.username[0].toUpperCase()}</AvatarFallback>
         </Avatar>
         <Button

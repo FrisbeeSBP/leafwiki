@@ -1,0 +1,110 @@
+{
+  "common": {
+    "unknown": "Неизвестно",
+    "unknownTime": "Неизвестное время"
+  },
+  "errors": {
+    "loadListFallback": "Не удалось загрузить историю страницы",
+    "loadPreviewFallback": "Не удалось загрузить предпросмотр ревизии",
+    "compareFallback": "Не удалось сравнить ревизии",
+    "loadMoreFallback": "Не удалось загрузить ещё ревизии"
+  },
+  "trigger": {
+    "contentUpdate": "Сохранено после обновления содержимого",
+    "assetUpdate": "Сохранено после обновления вложений",
+    "structureUpdate": "Сохранено после изменения структуры",
+    "restore": "Сохранено после восстановления",
+    "delete": "Сохранено перед удалением",
+    "generic": "Сохранено как {{type}}"
+  },
+  "assetChange": {
+    "added": "Добавлено",
+    "removed": "Удалено",
+    "replaced": "Заменено"
+  },
+  "restoreDialog": {
+    "title": "Восстановить ревизию?",
+    "description": "Будут восстановлены содержимое, заголовок и вложения из этой ревизии. Текущий слаг и расположение останутся без изменений.",
+    "cancel": "Отмена",
+    "confirm": "Восстановить ревизию",
+    "restoredTitleLabel": "Восстанавливаемый заголовок:",
+    "slugNote": "Эта ревизия использовала слаг <mono>{{revisionSlug}}</mono>. Текущий слаг <mono>{{currentSlug}}</mono> останется без изменений."
+  },
+  "diff": {
+    "noTextDifference": "Между этой ревизией и активной версией нет текстовых различий."
+  },
+  "changes": {
+    "summaryHeading": "Сводка изменений",
+    "linesAdded": "Строк добавлено с тех пор",
+    "linesRemoved": "Строк удалено с тех пор",
+    "assetsChanged": "Изменено вложений",
+    "diffHeading": "Различия",
+    "diffNote": "по сравнению с активной версией",
+    "assetsDetails": "Вложения ({{count}})",
+    "assetAdded": "добавлено: {{count}}",
+    "assetReplaced": "заменено: {{count}}",
+    "assetRemoved": "удалено: {{count}}"
+  },
+  "rawText": {
+    "heading": "Исходный текст",
+    "empty": "(пусто)"
+  },
+  "assetsPanel": {
+    "heading": "Вложения",
+    "empty": "В этой ревизии не было сохранённых вложений.",
+    "octetStream": "application/octet-stream",
+    "openAsset": "Открыть вложение",
+    "downloadAsset": "Скачать вложение"
+  },
+  "tabs": {
+    "preview": "Предпросмотр",
+    "changes": "Изменения",
+    "raw": "Исходный текст",
+    "assets": "Вложения",
+    "mobileRevisions": "Ревизии",
+    "mobileDetails": "Детали"
+  },
+  "detail": {
+    "loadingHistory": "Загрузка истории...",
+    "noRevisionSelectedTitle": "Ревизия не выбрана",
+    "noRevisionSelectedMessage": "Выберите ревизию из списка, чтобы посмотреть подробности.",
+    "loadingDiff": "Загрузка различий...",
+    "loadingPreview": "Загрузка предпросмотра...",
+    "noPreview": "Предпросмотр недоступен.",
+    "noChangesFromCurrent": "Нет отличий от текущей версии.",
+    "noComparisonData": "Нет данных для сравнения.",
+    "noRawText": "Исходный текст недоступен.",
+    "noAssetData": "Данные о вложениях недоступны."
+  },
+  "list": {
+    "loading": "Загрузка истории...",
+    "emptyWithLatest": "Предыдущих ревизий пока нет. Более старые версии появятся здесь после новых изменений.",
+    "emptyNoLatest": "Ревизий пока нет. Они появятся здесь после изменения страницы.",
+    "activeVersionBadge": "Активная версия",
+    "loadMoreLoading": "Загрузка...",
+    "loadMore": "Загрузить ещё",
+    "resizeAriaLabel": "Изменить ширину списка ревизий",
+    "title": "История ревизий"
+  },
+  "header": {
+    "revisionBy": "Ревизия от {{author}} · {{time}}",
+    "restoreLoading": "Восстановление...",
+    "currentVersion": "Текущая версия",
+    "restore": "Восстановить",
+    "titleLabel": "Заголовок",
+    "slugLabel": "Слаг",
+    "emptyValue": "(пусто)"
+  },
+  "chips": {
+    "revisionSlug": "Слаг ревизии: {{slug}}",
+    "currentSlug": "Текущий слаг: {{slug}}",
+    "assetChangesCount_one": "{{count}} вложение изменено",
+    "assetChangesCount_other": "Изменено вложений: {{count}}",
+    "assetsCount_one": "{{count}} вложение",
+    "assetsCount_other": "{{count}} вложений"
+  },
+  "toasts": {
+    "restoreSuccess": "Ревизия восстановлена",
+    "restoreErrorFallback": "Не удалось восстановить ревизию"
+  }
+}

@@ -1,5 +1,19 @@
 import Page404 from '@/components/Page404'
+import { PhosphorIconPicker } from '@/components/PhosphorIconPicker'
+import { ReadingSettingsDialog } from '@/components/ReadingSettingsDialog'
+import { SafeSvg } from '@/components/SafeSvg'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { PageAccessDialog } from '@/features/page/PageAccessDialog'
+import { toggleMarkdownTaskCheckbox } from '@/features/preview/taskListToggle'
+import { updatePage, updatePageAppearance } from '@/lib/api/pages'
+import { useIconPack } from '@/lib/iconPack'
+import { resolvePageColor } from '@/lib/pageColors'
 import { formatRelativeTime } from '@/lib/formatDate'
+import { useReadingCssVars } from '@/stores/readingSettings'
+import { Globe } from '@phosphor-icons/react/dist/csr/Globe'
+import { Lock } from '@phosphor-icons/react/dist/csr/Lock'
+import { Users } from '@phosphor-icons/react/dist/csr/Users'
 import {
   createNavigationVisitState,
   getNavigationVisitKey,
@@ -75,11 +89,27 @@ export default function PageViewer() {
   const notFound = useViewerStore((s) => s.notFound)
   const page = useViewerStore((s) => s.page)
   const loadPageData = useViewerStore((s) => s.loadPageData)
+  const setPage = useViewerStore((s) => s.setPage)
   const clearViewer = useViewerStore((s) => s.clear)
   const isPinned = useTreeStore((s) =>
     page ? (s.byId[page.id]?.pinned ?? false) : false,
   )
   const isLoggedIn = useSessionStore((s) => s.user !== null)
+  const currentUser = useSessionStore((s) => s.user)
+  const isAdmin = currentUser?.role === 'admin'
+  const reloadTree = useTreeStore((s) => s.reloadTree)
+  const treeById = useTreeStore((s) => s.byId)
+  const readingStyles = useReadingCssVars()
+  const { getIconSvg } = useIconPack()
+  const [accessDialogOpen, setAccessDialogOpen] = useState(false)
+
+  const treeNode = page ? treeById[page.id] : undefined
+  const parentTreeNode = treeNode?.parentId
+    ? treeById[treeNode.parentId]
+    : undefined
+  const canEditCurrentPage = isAdmin || Boolean(page?.canEdit ?? treeNode?.canEdit)
+  const pageIconSvg = getIconSvg(page?.icon || treeNode?.icon)
+  const pageIconColor = resolvePageColor(page?.color || treeNode?.color)
 
   const actions = {
     pageKind: page?.kind,
@@ -225,6 +255,39 @@ export default function PageViewer() {
     return () => unregisterHotkey(tocToggleHotkey)
   }, [showRightPane, toggleTocCollapsed, registerHotkey, unregisterHotkey])
 
+  const handleToggleTaskCheckbox = useCallback(
+    async (checkboxIndex: number, checked: boolean) => {
+      const current = useViewerStore.getState().page
+      if (!current || !canEditCurrentPage) return
+      const nextContent = toggleMarkdownTaskCheckbox(
+        current.content || '',
+        checkboxIndex,
+        checked,
+      )
+      if (nextContent === current.content) return
+
+      setPage({ ...current, content: nextContent })
+      try {
+        const updated = await updatePage(
+          current.id,
+          current.version,
+          current.title,
+          current.slug,
+          nextContent,
+          current.tags ?? [],
+          current.properties ?? {},
+        )
+        if (updated) {
+          setPage(updated)
+        }
+      } catch {
+        setPage(current)
+        toast.error('Не удалось сохранить состояние чекбокса')
+      }
+    },
+    [canEditCurrentPage, setPage],
+  )
+
   const editorName = displayUser(page?.metadata?.lastAuthor)
   const updatedRelative = formatRelativeTime(page?.metadata?.updatedAt)
   const showUpdated = updatedRelative
@@ -263,13 +326,110 @@ export default function PageViewer() {
                     </div>
                   )}
                 </div>
-                {isLoggedIn && (
-                  <FavoriteToggleButton
-                    pageId={page.id}
-                    size={16}
-                    className="page-viewer__favorite-toggle"
-                  />
-                )}
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  {isLoggedIn && (
+                    <FavoriteToggleButton
+                      pageId={page.id}
+                      size={16}
+                      className="page-viewer__favorite-toggle"
+                    />
+                  )}
+                  {canEditCurrentPage && (
+                    <PhosphorIconPicker
+                      value={page.icon || treeNode?.icon || ''}
+                      color={page.color || treeNode?.color || ''}
+                      showColorPicker
+                      align="end"
+                      onSelect={(iconName, nextColor) => {
+                        void updatePageAppearance(page.id, {
+                          icon: iconName,
+                          color: nextColor ?? page.color ?? treeNode?.color ?? '',
+                        })
+                          .then(async () => {
+                            await reloadTree()
+                            loadPageData?.(toWikiLookupPath(pathname))
+                            toast.success('Иконка и цвет обновлены')
+                          })
+                          .catch(() =>
+                            toast.error('Не удалось обновить оформление'),
+                          )
+                      }}
+                      onColorChange={(nextColor) => {
+                        void updatePageAppearance(page.id, {
+                          icon: page.icon || treeNode?.icon || '',
+                          color: nextColor,
+                        })
+                          .then(async () => {
+                            await reloadTree()
+                            loadPageData?.(toWikiLookupPath(pathname))
+                          })
+                          .catch(() => {})
+                      }}
+                      trigger={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 shrink-0 rounded-md"
+                          title="Иконка и цвет статьи"
+                          aria-label="Иконка и цвет статьи"
+                        >
+                          {pageIconSvg ? (
+                            <span
+                              className="inline-flex size-6 items-center"
+                              style={{ color: pageIconColor }}
+                            >
+                              <SafeSvg
+                                svg={pageIconSvg}
+                                className="inline-flex size-6 items-center [&>svg]:size-full"
+                              />
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">
+                              ✦
+                            </span>
+                          )}
+                        </Button>
+                      }
+                    />
+                  )}
+                  {isAdmin && treeNode && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0 gap-1.5 rounded-md px-2 text-xs"
+                      onClick={() => setAccessDialogOpen(true)}
+                    >
+                      {(page.effectiveVisibility ??
+                        treeNode.effectiveVisibility ??
+                        'public') === 'public' ? (
+                        <>
+                          <Globe className="text-primary size-3.5" />
+                          <span>Публично</span>
+                        </>
+                      ) : (treeNode.allowedUsers?.length || 0) +
+                          (treeNode.allowedEditors?.length || 0) >
+                        0 ? (
+                        <>
+                          <Users className="text-primary size-3.5" />
+                          <span className="tabular-nums">
+                            Доступ (
+                            {(treeNode.allowedUsers?.length || 0) +
+                              (treeNode.allowedEditors?.length || 0)}
+                            )
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="text-muted-foreground size-3.5" />
+                          <span>Приватно</span>
+                        </>
+                      )}
+                    </Button>
+                  )}
+                  <ReadingSettingsDialog />
+                </div>
               </div>
               {showRightPane && (
                 <div className="page-viewer__toc-button">
@@ -302,10 +462,25 @@ export default function PageViewer() {
         </div>
       )}
       <div className="page-viewer" data-content-width={contentWidth}>
+        {loading && !page && (
+          <div className="page-viewer__body space-y-4 py-6">
+            <Skeleton className="h-9 w-2/3" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-32 w-full rounded-xl" />
+          </div>
+        )}
         {page && !error && (
-          <div className="page-viewer__body">
-            <article className="page-viewer__content">
-              <MarkdownPreview content={page.content} path={page.path} />
+          <div className="page-viewer__body" style={readingStyles}>
+            <article className="page-viewer__content reading-surface">
+              <MarkdownPreview
+                content={page.content}
+                path={page.path}
+                onToggleTaskCheckbox={
+                  canEditCurrentPage ? handleToggleTaskCheckbox : undefined
+                }
+              />
               <EmptySectionChildrenList page={page} />
             </article>
             <BacklinkInfo />
@@ -313,6 +488,17 @@ export default function PageViewer() {
         )}
         {renderError()}
       </div>
+      {isAdmin && treeNode && (
+        <PageAccessDialog
+          open={accessDialogOpen}
+          onOpenChange={setAccessDialogOpen}
+          node={treeNode}
+          parentEffectiveVisibility={
+            parentTreeNode?.effectiveVisibility ?? 'public'
+          }
+          onSaved={() => loadPageData?.(toWikiLookupPath(pathname))}
+        />
+      )}
     </>
   )
 }

@@ -11,11 +11,30 @@ function createConverter(): TurndownService {
     emDelimiter: '_',
     strongDelimiter: '**',
     linkStyle: 'inlined',
+    blankReplacement: (_content, node) => {
+      const el = node as HTMLElement
+      const iconName = el?.getAttribute?.('data-phosphor-icon')?.trim()
+      if (iconName) return `$${iconName}$`
+      return (node as { isBlock?: boolean }).isBlock ? '\n\n' : ''
+    },
   })
 
   td.use(gfm)
 
   td.remove(['style', 'script'])
+
+  // Preserve custom Phosphor inline icon nodes as `$icon-name$` Markdown tokens
+  td.addRule('phosphorIcon', {
+    filter: (node) =>
+      node.nodeName === 'SPAN' &&
+      Boolean((node as HTMLElement).getAttribute('data-phosphor-icon')),
+    replacement: (_content, node) => {
+      const iconName = (node as HTMLElement)
+        .getAttribute('data-phosphor-icon')
+        ?.trim()
+      return iconName ? `$${iconName}$` : ''
+    },
+  })
 
   // GFM plugin uses single tilde; override to use double tilde (standard GFM)
   td.addRule('strikethrough', {
@@ -23,16 +42,38 @@ function createConverter(): TurndownService {
     replacement: (content) => `~~${content}~~`,
   })
 
+  // Ignore TipTap's <label><input type="checkbox"></label> wrapper inside taskItem
+  // so gfm's checkbox rule doesn't emit a duplicate marker.
+  td.addRule('tiptapTaskItemLabel', {
+    filter: (node) =>
+      node.nodeName === 'LABEL' &&
+      node.parentNode?.nodeName === 'LI' &&
+      (node.parentNode as HTMLElement).getAttribute?.('data-type') ===
+        'taskItem',
+    replacement: () => '',
+  })
+
   // Turndown default adds 3 spaces after the bullet/number; override to 1 space
   td.addRule('listItem', {
     filter: 'li',
     replacement(content, node, options) {
+      const el = node as HTMLElement
+      const isTipTapTaskItem = el.getAttribute?.('data-type') === 'taskItem'
+
       content = content
         .replace(/^\n+/, '')
         .replace(/\n+$/, '\n')
         .replace(/\n/gm, '\n    ')
         // Collapse double space after task list checkbox marker ([ ]  → [ ] )
         .replace(/^(\[[ x]\]) {2}/, '$1 ')
+
+      if (isTipTapTaskItem) {
+        const checked = el.getAttribute('data-checked') === 'true'
+        const cleanTaskContent = content
+          .replace(/^\[[ xX]\]\s*/, '')
+          .replace(/\n[ \t]*$/, '')
+        return `${options.bulletListMarker} [${checked ? 'x' : ' '}] ${cleanTaskContent}${node.nextSibling ? '\n' : ''}`
+      }
 
       const parent = node.parentNode as Element
       const isOrdered = parent.nodeName === 'OL'

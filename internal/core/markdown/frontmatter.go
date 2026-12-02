@@ -20,14 +20,19 @@ func invalidYAMLKeyRune(r rune) bool {
 }
 
 type Frontmatter struct {
-	LeafWikiID           string                 `yaml:"leafwiki_id,omitempty" json:"id,omitempty"`
-	LeafWikiTitle        string                 `yaml:"leafwiki_title,omitempty" json:"title,omitempty"`
-	LeafWikiCreatedAt    string                 `yaml:"leafwiki_created_at,omitempty" json:"createdAt,omitempty"`
-	LeafWikiUpdatedAt    string                 `yaml:"leafwiki_updated_at,omitempty" json:"updatedAt,omitempty"`
-	LeafWikiCreatorID    string                 `yaml:"leafwiki_creator_id,omitempty" json:"creatorId,omitempty"`
-	LeafWikiLastAuthorID string                 `yaml:"leafwiki_last_author_id,omitempty" json:"lastAuthorId,omitempty"`
-	LeafWikiPinned       bool                   `yaml:"leafwiki_pinned,omitempty" json:"pinned,omitempty"`
-	ExtraFields          map[string]interface{} `yaml:"-" json:"-"`
+	LeafWikiID             string                 `yaml:"leafwiki_id,omitempty" json:"id,omitempty"`
+	LeafWikiTitle          string                 `yaml:"leafwiki_title,omitempty" json:"title,omitempty"`
+	LeafWikiCreatedAt      string                 `yaml:"leafwiki_created_at,omitempty" json:"createdAt,omitempty"`
+	LeafWikiUpdatedAt      string                 `yaml:"leafwiki_updated_at,omitempty" json:"updatedAt,omitempty"`
+	LeafWikiCreatorID      string                 `yaml:"leafwiki_creator_id,omitempty" json:"creatorId,omitempty"`
+	LeafWikiLastAuthorID   string                 `yaml:"leafwiki_last_author_id,omitempty" json:"lastAuthorId,omitempty"`
+	LeafWikiPinned         bool                   `yaml:"leafwiki_pinned,omitempty" json:"pinned,omitempty"`
+	LeafWikiIcon           string                 `yaml:"leafwiki_icon,omitempty" json:"icon,omitempty"`
+	LeafWikiColor          string                 `yaml:"leafwiki_color,omitempty" json:"color,omitempty"`
+	LeafWikiVisibility     string                 `yaml:"leafwiki_visibility,omitempty" json:"visibility,omitempty"`
+	LeafWikiAllowedUsers   []string               `yaml:"leafwiki_allowed_users,omitempty" json:"allowedUsers,omitempty"`
+	LeafWikiAllowedEditors []string               `yaml:"leafwiki_allowed_editors,omitempty" json:"allowedEditors,omitempty"`
+	ExtraFields            map[string]interface{} `yaml:"-" json:"-"`
 
 	// repaired records whether parsing this frontmatter block required the
 	// sanitize-and-retry fallback (see sanitizeFrontmatterYAML): the file's
@@ -90,10 +95,25 @@ func parseFrontmatterYAML(yamlPart string) (Frontmatter, error) {
 			fm.LeafWikiPinned = b
 		}
 	}
+	if value, ok := raw["leafwiki_icon"]; ok {
+		fm.LeafWikiIcon = fm.stripSingleAndDoubleQuotes(strings.TrimSpace(valueToString(value)))
+	}
+	if value, ok := raw["leafwiki_color"]; ok {
+		fm.LeafWikiColor = fm.stripSingleAndDoubleQuotes(strings.TrimSpace(valueToString(value)))
+	}
+	if value, ok := raw["leafwiki_visibility"]; ok {
+		fm.LeafWikiVisibility = fm.stripSingleAndDoubleQuotes(strings.TrimSpace(valueToString(value)))
+	}
+	if value, ok := raw["leafwiki_allowed_users"]; ok {
+		fm.LeafWikiAllowedUsers = parseStringSlice(value)
+	}
+	if value, ok := raw["leafwiki_allowed_editors"]; ok {
+		fm.LeafWikiAllowedEditors = parseStringSlice(value)
+	}
 
 	for key, value := range raw {
 		switch key {
-		case "leafwiki_id", "leafwiki_title", "leafwiki_created_at", "leafwiki_updated_at", "leafwiki_creator_id", "leafwiki_last_author_id", "leafwiki_pinned":
+		case "leafwiki_id", "leafwiki_title", "leafwiki_created_at", "leafwiki_updated_at", "leafwiki_creator_id", "leafwiki_last_author_id", "leafwiki_pinned", "leafwiki_icon", "leafwiki_color", "leafwiki_visibility", "leafwiki_allowed_users", "leafwiki_allowed_editors":
 			continue
 		default:
 			fm.ExtraFields[key] = value
@@ -145,6 +165,9 @@ var knownLeafWikiStringFrontmatterKeys = []string{
 	"leafwiki_updated_at",
 	"leafwiki_creator_id",
 	"leafwiki_last_author_id",
+	"leafwiki_icon",
+	"leafwiki_color",
+	"leafwiki_visibility",
 }
 
 // unquotedLeafWikiStringFieldLine matches a leafwiki_* string key together
@@ -475,6 +498,85 @@ func BuildMarkdownWithFrontmatter(fm Frontmatter, body string) (string, error) {
 			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: "true"},
 		)
 	}
+	if strings.TrimSpace(fm.LeafWikiIcon) != "" {
+		mapping.Content = append(mapping.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "leafwiki_icon"},
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: strings.TrimSpace(fm.LeafWikiIcon)},
+		)
+	}
+	if strings.TrimSpace(fm.LeafWikiColor) != "" {
+		mapping.Content = append(mapping.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "leafwiki_color"},
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: strings.TrimSpace(fm.LeafWikiColor)},
+		)
+	}
+	if vis := strings.TrimSpace(fm.LeafWikiVisibility); vis != "" && vis != "inherit" {
+		mapping.Content = append(mapping.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "leafwiki_visibility"},
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: vis},
+		)
+	}
+	if users := normalizeStringSlice(fm.LeafWikiAllowedUsers); len(users) > 0 {
+		if seqNode, err := toYAMLNode(users); err == nil {
+			mapping.Content = append(mapping.Content,
+				&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "leafwiki_allowed_users"},
+				seqNode,
+			)
+		}
+	}
+	if editors := normalizeStringSlice(fm.LeafWikiAllowedEditors); len(editors) > 0 {
+		if seqNode, err := toYAMLNode(editors); err == nil {
+			mapping.Content = append(mapping.Content,
+				&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "leafwiki_allowed_editors"},
+				seqNode,
+			)
+		}
+	}
 
 	return buildMarkdownFromMapping(mapping, body)
+}
+
+func parseStringSlice(value interface{}) []string {
+	switch typed := value.(type) {
+	case []interface{}:
+		out := make([]string, 0, len(typed))
+		for _, item := range typed {
+			s := strings.TrimSpace(valueToString(item))
+			if s != "" {
+				out = append(out, s)
+			}
+		}
+		return normalizeStringSlice(out)
+	case []string:
+		return normalizeStringSlice(typed)
+	case string:
+		if s := strings.TrimSpace(typed); s != "" {
+			return []string{s}
+		}
+	}
+	return nil
+}
+
+func normalizeStringSlice(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		s := strings.TrimSpace(v)
+		if s == "" {
+			continue
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

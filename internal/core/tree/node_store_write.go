@@ -748,3 +748,71 @@ func (f *NodeStore) SetPinnedFrontmatter(entry *PageNode, pinned bool) (string, 
 
 	return mdFile.GetContent(), nil
 }
+
+func (f *NodeStore) SetAccessFrontmatter(entry *PageNode, visibility string, allowedUsers []string, allowedEditors []string) (string, error) {
+	if entry == nil {
+		return "", &InvalidOpError{Op: "SetAccessFrontmatter", Reason: errEntryRequired}
+	}
+
+	filePath, err := f.contentPathForNodeRead(entry)
+	if err != nil {
+		return "", err
+	}
+
+	if !fileExists(filePath) {
+		if entry.Kind == NodeKindSection {
+			if _, err := f.ensureSectionIndex(entry); err != nil {
+				return "", err
+			}
+		} else {
+			return "", &DriftError{NodeID: entry.ID, Kind: entry.Kind, Path: filePath, Reason: errExpectedPageMissing}
+		}
+	}
+
+	mdFile, err := markdown.LoadMarkdownFile(filePath)
+	if err != nil {
+		return "", fmt.Errorf("load markdown file: %w", err)
+	}
+
+	mdFile.SetLeafWikiAccess(visibility, allowedUsers, allowedEditors)
+
+	if err := mdFile.WriteToFile(); err != nil {
+		return "", fmt.Errorf("write markdown file: %w", err)
+	}
+
+	return mdFile.GetContent(), nil
+}
+
+func (f *NodeStore) SetAppearanceFrontmatter(entry *PageNode, icon string, color string) (string, error) {
+	if entry == nil {
+		return "", &InvalidOpError{Op: "SetAppearanceFrontmatter", Reason: errEntryRequired}
+	}
+
+	filePath, err := f.contentPathForNodeRead(entry)
+	if err != nil {
+		return "", err
+	}
+
+	if !fileExists(filePath) {
+		if entry.Kind == NodeKindSection {
+			if _, err := f.ensureSectionIndex(entry); err != nil {
+				return "", err
+			}
+		} else {
+			return "", &DriftError{NodeID: entry.ID, Kind: entry.Kind, Path: filePath, Reason: errExpectedPageMissing}
+		}
+	}
+
+	mdFile, err := markdown.LoadMarkdownFile(filePath)
+	if err != nil {
+		return "", fmt.Errorf("load markdown file: %w", err)
+	}
+
+	mdFile.SetLeafWikiAppearance(icon, color)
+
+	if err := mdFile.WriteToFile(); err != nil {
+		return "", fmt.Errorf("write markdown file: %w", err)
+	}
+
+	return mdFile.GetContent(), nil
+}

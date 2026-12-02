@@ -1,4 +1,5 @@
 import { useDesignModeStore } from '@/features/designtoggle/designmode'
+import { useIconPack } from '@/lib/iconPack'
 import { normalizeAssetSrc } from '@/lib/assetSrc'
 import {
   buildWikiTitleIndex,
@@ -45,6 +46,7 @@ import { normalizeMarkdownListIndentation } from './normalizeMarkdownListIndenta
 import { normalizeMarkdownBlocks } from './normalizeMarkdownBlocks'
 import { rehypeCodeFenceLineNumbers } from './rehypeCodeFenceLineNumbers'
 import { rehypeLineNumber } from './rehypeLineNumber'
+import { rehypePhosphorIcons } from './rehypePhosphorIcons'
 import { rehypeWhitelistStyles } from './rehypeWhitelistStyles'
 import { syntaxHighlightLanguages } from './syntaxHighlightLanguages'
 import { TocDropdownButton } from './TocDropdownButton'
@@ -71,6 +73,7 @@ type Props = {
   showToc?: boolean
   tocClickable?: boolean
   onStickyTocChange?: (show: boolean) => void
+  onToggleTaskCheckbox?: (checkboxIndex: number, checked: boolean) => void
 }
 
 export default function MarkdownPreview({
@@ -81,8 +84,12 @@ export default function MarkdownPreview({
   showToc = false,
   tocClickable = true,
   onStickyTocChange,
+  onToggleTaskCheckbox,
 }: Props) {
+  const previewRootRef = useRef<HTMLDivElement>(null)
   const treeById = useTreeStore((s) => s.byId)
+  const { iconPack } = useIconPack()
+  const iconPackSize = iconPack.length
   const designMode = useDesignModeStore((state) => state.mode)
   const prefersLight = useSyncExternalStore(
     (onStoreChange) => {
@@ -343,6 +350,49 @@ export default function MarkdownPreview({
         ) : (
           <h6 {...props}>{children}</h6>
         ),
+      input: ({
+        node,
+        type,
+        checked,
+        disabled,
+        ...props
+      }: MarkdownNodeProp &
+        ClassAttributes<HTMLInputElement> &
+        React.InputHTMLAttributes<HTMLInputElement>) => {
+        void node
+        if (type === 'checkbox' && onToggleTaskCheckbox) {
+          return (
+            <input
+              {...props}
+              type="checkbox"
+              checked={Boolean(checked)}
+              disabled={false}
+              data-interactive-task-checkbox="true"
+              onChange={(e) => {
+                const root = previewRootRef.current
+                if (!root) return
+                const all = Array.from(
+                  root.querySelectorAll<HTMLInputElement>(
+                    'li.task-list-item input[type="checkbox"]',
+                  ),
+                )
+                const idx = all.indexOf(e.currentTarget)
+                if (idx >= 0) {
+                  onToggleTaskCheckbox(idx, e.currentTarget.checked)
+                }
+              }}
+            />
+          )
+        }
+        return (
+          <input
+            {...props}
+            type={type}
+            checked={checked}
+            disabled={disabled}
+          />
+        )
+      },
       table: ({
         node,
         ...props
@@ -405,7 +455,13 @@ export default function MarkdownPreview({
         )
       },
     }),
-    [enableHeadlineLinks, markdownLink, resolveAssetUrl, resolvedMode],
+    [
+      enableHeadlineLinks,
+      markdownLink,
+      onToggleTaskCheckbox,
+      resolveAssetUrl,
+      resolvedMode,
+    ],
   )
 
   const wikiTitleIndex = useMemo(
@@ -472,7 +528,7 @@ export default function MarkdownPreview({
   const markdownBody = useMemo(
     () => (
       <MarkdownPreviewErrorBoundary resetKey={`${path ?? ''}:${content}`}>
-        <>
+        <div ref={previewRootRef} className="markdown-preview">
           <ReactMarkdown
             // singleDollarTextMath disabled: $var in bash/code prose would be parsed
             // as math delimiters and conflict with wikilink preprocessing. Use $$...$$ for math.
@@ -493,6 +549,7 @@ export default function MarkdownPreview({
               // \href and friends are refused), and the sanitizer never has to
               // allow KaTeX's class names or SVG for author-written HTML.
               [rehypeKatex, { output: 'html', strict: 'ignore' }],
+              rehypePhosphorIcons,
               [
                 rehypeHighlight,
                 {
@@ -503,13 +560,13 @@ export default function MarkdownPreview({
             components={components}
             urlTransform={transformMarkdownUrl}
           >
-            {normalizedContent}
+            {iconPackSize >= 0 ? normalizedContent : normalizedContent}
           </ReactMarkdown>
           <div ref={mermaidSandboxRef}></div>
-        </>
+        </div>
       </MarkdownPreviewErrorBoundary>
     ),
-    [normalizedContent, components, path, content],
+    [normalizedContent, components, path, content, iconPackSize],
   )
 
   if (!showToc || tocEntries.length <= 3) {

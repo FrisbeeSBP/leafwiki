@@ -25,6 +25,7 @@ import { useConfigStore } from '@/stores/config'
 import { useDialogsStore } from '@/stores/dialogs'
 import { useHotKeysStore } from '@/stores/hotkeys'
 import { useSessionStore } from '@/stores/session'
+import { redirectToOAuth } from '@/lib/oauth/frisbeeOAuth'
 import { Heart } from 'lucide-react'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
@@ -53,6 +54,7 @@ export default function UserMenu() {
   const unregisterHotkey = useHotKeysStore((state) => state.unregisterHotkey)
   const logoutUrl = useConfigStore((s) => s.logoutUrl)
   const loginUrl = useConfigStore((s) => s.loginUrl)
+  const oauthEnabled = useConfigStore((s) => s.oauthEnabled)
 
   useEffect(() => {
     if (!authDisabled && (!user || readOnly)) {
@@ -79,11 +81,21 @@ export default function UserMenu() {
       <div className="user-menu">
         <Button
           size="sm"
-          onClick={() =>
-            loginUrl ? redirectToExternal(loginUrl) : navigate('/login')
-          }
+          onClick={() => {
+            if (oauthEnabled) {
+              void redirectToOAuth(
+                window.location.pathname + window.location.search,
+              )
+              return
+            }
+            if (loginUrl) {
+              redirectToExternal(loginUrl)
+            } else {
+              navigate('/login')
+            }
+          }}
         >
-          {t('login.loginButton')}
+          {oauthEnabled ? 'Войти' : t('login.loginButton')}
         </Button>
       </div>
     )
@@ -109,6 +121,10 @@ export default function UserMenu() {
       return
     }
     await logout()
+    if (oauthEnabled) {
+      navigate('/')
+      return
+    }
     navigate('/login')
   }
 
@@ -117,15 +133,33 @@ export default function UserMenu() {
       <DropdownMenu>
         <DropdownMenuTrigger className="user-menu__dropdown-trigger">
           <Avatar className="user-menu__avatar" data-testid="user-menu-avatar">
-            {user && (
-              <AvatarImage src={avatarUrl(user.id, avatarVersion)} alt="" />
+            {user && (user.avatarUrl || !oauthEnabled) && (
+              <AvatarImage
+                src={user.avatarUrl || avatarUrl(user.id, avatarVersion)}
+                alt={user.username}
+              />
             )}
             <AvatarFallback className="user-menu__avatar-fallback">
-              {user?.username[0].toUpperCase()}
+              {user?.username?.[0]?.toUpperCase() || '?'}
             </AvatarFallback>
           </Avatar>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {user && (
+            <>
+              <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+                <span className="text-foreground truncate text-sm font-medium">
+                  {user.username}
+                </span>
+                {user.email && (
+                  <span className="text-muted-foreground truncate text-xs">
+                    {user.email}
+                  </span>
+                )}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem
             className="cursor-pointer"
             onClick={() => navigate('/settings')}

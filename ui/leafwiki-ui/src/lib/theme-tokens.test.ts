@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Token roles in `index.css`:
- *   --muted           text/icon color, consumed via `text-muted` / `border-muted`
+ *   --muted           text/icon color, consumed via `text-muted-foreground` / `border-muted`
  *                     (~160 usages: tree headers, chevrons, panel labels, ...).
  *   --muted-surface   subtle fill, consumed via `bg-muted-surface`
  *                     (shadcn TabsList / avatar / separators, sonner toast,
@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  * `--muted-surface` must never resolve to the same color as `--muted-foreground`:
  * when it did (#1541 briefly collapsed `--muted` into the fill role), `bg-muted`
  * blocks rendered as a heavy fill with their inactive label sitting on
- * near-identical color, and every `text-muted` in the app turned near-invisible.
+ * near-identical color, and every `text-muted-foreground` in the app turned near-invisible.
  *
  * Each token is defined once per theme block (`:root`, `.dark`, and the
  * forced-light `@media print` override). Pair them in document order and assert

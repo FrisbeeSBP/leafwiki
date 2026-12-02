@@ -112,7 +112,7 @@ export default function BackupSettings() {
         <div className="settings__preview">
           <span className="settings__preview-label">{t('statusLabel')}</span>
           {isLoading ? (
-            <Loader2 className="text-muted h-4 w-4 animate-spin" />
+            <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
           ) : enabled ? (
             <span className="settings__pill settings__pill-success text-success font-medium">
               {t('statusEnabled')}
@@ -131,7 +131,7 @@ export default function BackupSettings() {
             </span>
             <span className="text-interface-text text-sm">
               {isLoading || isPolling ? (
-                <span className="text-muted flex items-center gap-2">
+                <span className="text-muted-foreground flex items-center gap-2">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   {isPolling ? t('waitingForBackup') : t('loading')}
                 </span>
@@ -172,8 +172,8 @@ export default function BackupSettings() {
               <span className="text-warning text-sm font-medium">
                 {t('conflictDescription')}
               </span>
-              <span className="text-muted text-xs">{conflictDetails}</span>
-              <span className="text-muted text-xs">{t('conflictWarning')}</span>
+              <span className="text-muted-foreground text-xs">{conflictDetails}</span>
+              <span className="text-muted-foreground text-xs">{t('conflictWarning')}</span>
               <div>
                 <Button
                   variant="outline"
@@ -207,7 +207,7 @@ export default function BackupSettings() {
               <span className="text-warning text-sm font-medium">
                 {t('fileConflictDescription')}
               </span>
-              <span className="text-muted text-xs">{conflictDetails}</span>
+              <span className="text-muted-foreground text-xs">{conflictDetails}</span>
             </div>
           </div>
         )}

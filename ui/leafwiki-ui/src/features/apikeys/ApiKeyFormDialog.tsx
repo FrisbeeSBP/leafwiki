@@ -139,7 +139,7 @@ export function ApiKeyFormDialog() {
           >
             {t('secret.copy')}
           </Button>
-          <p className="text-muted text-sm">{t('secret.helper')}</p>
+          <p className="text-muted-foreground text-sm">{t('secret.helper')}</p>
         </div>
       ) : (
         <div className="space-y-4 pt-2">
@@ -186,7 +186,7 @@ export function ApiKeyFormDialog() {
             error={fieldErrors.expiresAt}
             testid="api-key-expires-at"
           />
-          <p className="text-muted text-sm">{t('create.roleHelper')}</p>
+          <p className="text-muted-foreground text-sm">{t('create.roleHelper')}</p>
         </div>
       )}
     </BaseDialog>

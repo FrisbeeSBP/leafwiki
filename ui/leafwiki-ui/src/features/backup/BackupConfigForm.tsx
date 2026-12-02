@@ -196,7 +196,7 @@ export default function BackupConfigForm() {
       </p>
 
       {configLoading && (
-        <div className="text-muted flex items-center gap-2 text-sm">
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t('loading')}
         </div>
@@ -228,7 +228,7 @@ export default function BackupConfigForm() {
                 <Label htmlFor="backup-ssh-key">{t('config.sshKey')}</Label>
                 {hasSshKey && !sshKeyRevealed ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-muted text-sm">
+                    <span className="text-muted-foreground text-sm">
                       {t('config.secretStoredLabel')}
                     </span>
                     <Button
@@ -262,7 +262,7 @@ export default function BackupConfigForm() {
                   placeholder={t('config.sshKeyPathPlaceholder')}
                   onChange={(e) => set('sshKeyPath', e.target.value)}
                 />
-                <p className="text-muted text-xs">
+                <p className="text-muted-foreground text-xs">
                   {t('config.sshKeyPathHint')}
                 </p>
               </div>
@@ -311,7 +311,7 @@ export default function BackupConfigForm() {
                 </Label>
                 {hasHttpPassword && !httpPasswordRevealed ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-muted text-sm">
+                    <span className="text-muted-foreground text-sm">
                       {t('config.secretStoredLabel')}
                     </span>
                     <Button
@@ -355,7 +355,7 @@ export default function BackupConfigForm() {
               placeholder={t('config.pathPlaceholder')}
               onChange={(e) => set('path', e.target.value)}
             />
-            <p className="text-muted text-xs">{t('config.pathHint')}</p>
+            <p className="text-muted-foreground text-xs">{t('config.pathHint')}</p>
           </div>
 
           <div className="flex gap-3">
@@ -398,7 +398,7 @@ export default function BackupConfigForm() {
             />
             <p
               className={
-                intervalError ? 'text-error text-xs' : 'text-muted text-xs'
+                intervalError ? 'text-error text-xs' : 'text-muted-foreground text-xs'
               }
             >
               {intervalError ||

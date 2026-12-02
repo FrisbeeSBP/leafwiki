@@ -679,3 +679,13 @@ func (a *AuthService) RevokeAllUserSessionsExceptCurrent(userID, currentRefreshT
 func (a *AuthService) ValidateToken(tokenString string) (*User, error) {
 	return a.sessions.ValidateToken(tokenString)
 }
+
+// LoginWithOAuthClaims upserts the verified Frisbee OAuth user into the local
+// user store and issues a standard LeafWiki cookie session.
+func (a *AuthService) LoginWithOAuthClaims(claims *OAuthClaims) (*AuthToken, error) {
+	user, err := a.users().UpsertOAuthUser(claims)
+	if err != nil {
+		return nil, err
+	}
+	return a.sessions.IssueSession(user)
+}

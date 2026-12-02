@@ -8,16 +8,22 @@ import (
 
 // authOptions holds the options for authentication, tokens and the initial admin.
 type authOptions struct {
-	jwtSecret           string
-	totpEncryptionKey   string
-	disableAuth         bool
-	publicAccess        bool
-	accessTokenTimeout  time.Duration
-	refreshTokenTimeout time.Duration
-	adminUsername       string
-	adminEmail          string
-	adminPassword       string
-	editorLimit         int
+	jwtSecret            string
+	totpEncryptionKey    string
+	disableAuth          bool
+	publicAccess         bool
+	accessTokenTimeout   time.Duration
+	refreshTokenTimeout  time.Duration
+	adminUsername        string
+	adminEmail           string
+	adminPassword        string
+	editorLimit          int
+	oauthEnabled         bool
+	oauthURL             string
+	oauthClientID        string
+	oauthJWKSURL         string
+	oauthJWKSFallbackURL string
+	oauthAPIURL          string
 }
 
 // Flags declares them. Adding an option here is the whole change: the flag,
@@ -104,6 +110,53 @@ func (o *authOptions) Flags() []cli.Flag {
 			Category:    catAuth,
 			Usage:       "maximum admin+editor users allowed; 0 = unlimited",
 			Sources:     envVars("LEAFWIKI_EDITOR_LIMIT"),
+		},
+		&cli.BoolFlag{
+			Name:        "oauth-enabled",
+			Destination: &o.oauthEnabled,
+			Category:    catAuth,
+			Usage:       "enable Frisbee OAuth 2.0 / OIDC login and disable local password login",
+			Sources:     envBoolVars("LEAFWIKI_OAUTH_ENABLED"),
+		},
+		&cli.StringFlag{
+			Name:        "oauth-url",
+			Destination: &o.oauthURL,
+			Category:    catAuth,
+			Usage:       "public Frisbee OAuth base URL (e.g. https://auth.frisbeesbp.ru)",
+			Sources:     envVars("LEAFWIKI_OAUTH_URL"),
+			Config:      trimmed,
+		},
+		&cli.StringFlag{
+			Name:        "oauth-client-id",
+			Destination: &o.oauthClientID,
+			Category:    catAuth,
+			Usage:       "registered public OAuth client ID",
+			Sources:     envVars("LEAFWIKI_OAUTH_CLIENT_ID"),
+			Config:      trimmed,
+		},
+		&cli.StringFlag{
+			Name:        "oauth-jwks-url",
+			Destination: &o.oauthJWKSURL,
+			Category:    catAuth,
+			Usage:       "JWKS URL for verifying Frisbee OAuth RS256 access tokens",
+			Sources:     envVars("LEAFWIKI_OAUTH_JWKS_URL"),
+			Config:      trimmed,
+		},
+		&cli.StringFlag{
+			Name:        "oauth-jwks-fallback-url",
+			Destination: &o.oauthJWKSFallbackURL,
+			Category:    catAuth,
+			Usage:       "fallback internal JWKS URL (e.g. Docker network auth-backend)",
+			Sources:     envVars("LEAFWIKI_OAUTH_JWKS_FALLBACK_URL"),
+			Config:      trimmed,
+		},
+		&cli.StringFlag{
+			Name:        "oauth-api-url",
+			Destination: &o.oauthAPIURL,
+			Category:    catAuth,
+			Usage:       "internal Frisbee OAuth API base URL for admin user lookup",
+			Sources:     envVars("LEAFWIKI_OAUTH_API_URL"),
+			Config:      trimmed,
 		},
 	}
 }

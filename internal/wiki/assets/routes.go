@@ -4,9 +4,12 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/perber/wiki/internal/core/access"
 	coreauth "github.com/perber/wiki/internal/core/auth"
+	"github.com/perber/wiki/internal/core/tree"
 	httpinternal "github.com/perber/wiki/internal/http"
 	authmw "github.com/perber/wiki/internal/http/middleware/auth"
 )
@@ -17,9 +20,11 @@ type Routes struct {
 	list        *ListAssetsUseCase
 	rename      *RenameAssetUseCase
 	delete      *DeleteAssetUseCase
+	treeService *tree.TreeService
 	authService *coreauth.AuthService
 	assetsDir   string
 	log         *slog.Logger
+	aclEnabled  bool
 }
 
 // RoutesConfig holds the dependencies required to build a Routes instance.
@@ -28,6 +33,7 @@ type RoutesConfig struct {
 	List        *ListAssetsUseCase
 	Rename      *RenameAssetUseCase
 	Delete      *DeleteAssetUseCase
+	TreeService *tree.TreeService
 	AuthService *coreauth.AuthService
 	AssetsDir   string
 	Log         *slog.Logger
@@ -40,39 +46,115 @@ func NewRoutes(cfg RoutesConfig) *Routes {
 		list:        cfg.List,
 		rename:      cfg.Rename,
 		delete:      cfg.Delete,
+		treeService: cfg.TreeService,
 		authService: cfg.AuthService,
 		assetsDir:   cfg.AssetsDir,
 		log:         cfg.Log,
 	}
 }
 
+func (r *Routes) findNodeByID(id string) *tree.PageNode {
+	if r.treeService == nil || id == "" {
+		return nil
+	}
+	return findAssetNode(r.treeService.GetTree(), id)
+}
+
+func findAssetNode(n *tree.PageNode, id string) *tree.PageNode {
+	if n == nil {
+		return nil
+	}
+	if n.ID == id {
+		return n
+	}
+	for _, ch := range n.Children {
+		if found := findAssetNode(ch, id); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func (r *Routes) requireAssetEdit() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !r.aclEnabled {
+			authmw.RequireEditorOrAdmin()(c)
+			return
+		}
+		user := authmw.TryGetUser(c)
+		if user == nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
+			return
+		}
+		if access.IsAdmin(user) {
+			c.Next()
+			return
+		}
+		node := r.findNodeByID(strings.TrimSpace(c.Param("id")))
+		if node == nil || !access.CanEdit(user, node) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Edit permission required"})
+			return
+		}
+		c.Next()
+	}
+}
+
 // RegisterRoutes implements RouteRegistrar.
 func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 	opts := ctx.Opts
+	r.aclEnabled = opts.OAuthEnabled
 
 	// Static /assets files share the read gate (public mode / --disable-auth /
-	// session), but on their own path and without CSRF (GET-only static FS),
-	// so this one group is wired inline rather than via APIReadGroup.
+	// session), and in OAuth ACL mode check per-page read permission before serving.
 	if r.assetsDir != "" {
 		assetsFS := gin.Dir(r.assetsDir, false)
 		assetsGroup := ctx.Base.Group("/assets")
-		assetsGroup.Use(
-			assetServeHeaders(),
-			authmw.InjectPublicEditor(opts.AuthDisabled),
-			authmw.RequireAuthOrPublicRead(r.authService, ctx.AuthCookies, opts.AuthDisabled, opts.PublicAccess),
-		)
+		if r.aclEnabled {
+			assetsGroup.Use(
+				assetServeHeaders(),
+				authmw.InjectPublicEditor(opts.AuthDisabled),
+				authmw.OptionalAuth(r.authService, ctx.AuthCookies),
+				func(c *gin.Context) {
+					rel := strings.TrimPrefix(c.Request.URL.Path, ctx.Opts.BasePath+"/assets/")
+					pageID, _, _ := strings.Cut(rel, "/")
+					node := r.findNodeByID(pageID)
+					if node == nil || !access.CanRead(authmw.TryGetUser(c), node) {
+						c.AbortWithStatus(http.StatusNotFound)
+						return
+					}
+					c.Next()
+				},
+			)
+		} else {
+			assetsGroup.Use(
+				assetServeHeaders(),
+				authmw.InjectPublicEditor(opts.AuthDisabled),
+				authmw.RequireAuthOrPublicRead(r.authService, ctx.AuthCookies, opts.AuthDisabled, opts.PublicAccess),
+			)
+		}
 		assetsGroup.StaticFS("/", assetsFS)
 	}
 
 	// Listing a page's assets is a read: registered once, gated per request.
 	readGroup := ctx.APIReadGroup(r.authService)
-	readGroup.GET("/pages/:id/assets", r.handleList)
+	if r.aclEnabled {
+		readGroup.GET("/pages/:id/assets", func(c *gin.Context) {
+			node := r.findNodeByID(strings.TrimSpace(c.Param("id")))
+			if node == nil || !access.CanRead(authmw.TryGetUser(c), node) {
+				c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "Page not found"})
+				return
+			}
+			r.handleList(c)
+		})
+	} else {
+		readGroup.GET("/pages/:id/assets", r.handleList)
+	}
 
 	// Mutations always need a real authenticated editor/admin.
 	authGroup := ctx.APIAuthGroup(r.authService)
-	authGroup.POST("/pages/:id/assets", authmw.RequireEditorOrAdmin(), r.handleUpload(opts.MaxAssetUploadSizeBytes))
-	authGroup.PUT("/pages/:id/assets/rename", authmw.RequireEditorOrAdmin(), r.handleRename)
-	authGroup.DELETE("/pages/:id/assets/:name", authmw.RequireEditorOrAdmin(), r.handleDelete)
+	authGroup.POST("/pages/:id/assets", r.requireAssetEdit(), r.handleUpload(opts.MaxAssetUploadSizeBytes))
+	authGroup.PUT("/pages/:id/assets/rename", r.requireAssetEdit(), r.handleRename)
+	authGroup.DELETE("/pages/:id/assets/:name", r.requireAssetEdit(), r.handleDelete)
 }
 
 // ─── Handlers ───────────────────────────────────────────────────────────────

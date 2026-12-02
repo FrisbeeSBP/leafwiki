@@ -129,7 +129,8 @@ func (f *UserStore) ensureSchema() error {
 			totp_recovery_codes_json TEXT NOT NULL DEFAULT '[]',
 			totp_enabled_at TIMESTAMP NULL,
 			totp_last_reset_at TIMESTAMP NULL,
-			must_set_password INTEGER NOT NULL DEFAULT 0
+			must_set_password INTEGER NOT NULL DEFAULT 0,
+			avatar_url TEXT NOT NULL DEFAULT ''
 		);
 	`)
 	if err != nil {
@@ -138,7 +139,24 @@ func (f *UserStore) ensureSchema() error {
 	if err := f.ensureTOTPColumns(); err != nil {
 		return err
 	}
-	return f.ensureMustSetPasswordColumn()
+	if err := f.ensureMustSetPasswordColumn(); err != nil {
+		return err
+	}
+	return f.ensureAvatarURLColumn()
+}
+
+func (f *UserStore) ensureAvatarURLColumn() error {
+	existing, err := f.existingColumns()
+	if err != nil {
+		return err
+	}
+	if existing["avatar_url"] {
+		return nil
+	}
+	if _, err := f.db.Exec(`ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("failed to add column avatar_url to users table: %w", err)
+	}
+	return nil
 }
 
 // ensureMustSetPasswordColumn additively migrates a pre-invite users.db by
@@ -236,9 +254,9 @@ func (f *UserStore) CreateUser(user *User) error {
 	}
 	// Insert the user into the database
 	_, err = f.db.Exec(`
-		INSERT INTO users (id, username, password, email, role)
-		VALUES (?, ?, ?, ?, ?);
-	`, user.ID, user.Username, user.Password, user.Email, user.Role)
+		INSERT INTO users (id, username, password, email, role, avatar_url)
+		VALUES (?, ?, ?, ?, ?, ?);
+	`, user.ID, user.Username, user.Password, user.Email, user.Role, user.AvatarURL)
 	if err != nil {
 		return f.mapConstraintViolationToError(err)
 	}
@@ -247,7 +265,7 @@ func (f *UserStore) CreateUser(user *User) error {
 
 const userColumns = `id, username, password, email, role,
 		totp_secret_encrypted, totp_enabled, totp_recovery_codes_json, totp_enabled_at, totp_last_reset_at,
-		must_set_password`
+		must_set_password, avatar_url`
 
 // scanner is satisfied by both *sql.Row and *sql.Rows.
 type scanner interface {
@@ -264,7 +282,7 @@ func scanUser(row scanner) (*User, error) {
 	err := row.Scan(
 		&user.ID, &user.Username, &user.Password, &user.Email, &user.Role,
 		&user.TOTPSecretEncrypted, &totpEnabledInt, &recoveryCodesJSON, &enabledAt, &lastResetAt,
-		&mustSetPasswordInt,
+		&mustSetPasswordInt, &user.AvatarURL,
 	)
 	if err != nil {
 		return nil, err
@@ -376,14 +394,14 @@ func (f *UserStore) UpdateUser(user *User) error {
 	// Update the user in the database
 	result, err := f.db.Exec(`
 		UPDATE users
-		SET username = ?, password = ?, email = ?, role = ?
+		SET username = ?, password = ?, email = ?, role = ?, avatar_url = ?
 		WHERE id = ?
 		  AND NOT (
 			role = ?
 			AND ? != ?
 			AND (SELECT COUNT(*) FROM users WHERE role = ?) <= 1
 		  );
-	`, user.Username, user.Password, user.Email, user.Role, user.ID, RoleAdmin, user.Role, RoleAdmin, RoleAdmin)
+	`, user.Username, user.Password, user.Email, user.Role, user.AvatarURL, user.ID, RoleAdmin, user.Role, RoleAdmin, RoleAdmin)
 	if err != nil {
 		return f.mapConstraintViolationToError(err)
 	}

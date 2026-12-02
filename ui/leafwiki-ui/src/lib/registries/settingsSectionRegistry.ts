@@ -44,6 +44,7 @@ export interface SettingsSectionContext {
   totpAvailable: boolean
   userManagementUrl: string | undefined
   editorLimit: number
+  oauthEnabled?: boolean
 }
 
 export interface SettingsSection {
@@ -131,7 +132,7 @@ export const settingsSections: SettingsSection[] = [
     // users this way instead of through the enforced /api/users limit) is
     // hidden entirely rather than shown empty. See ErrEditorLimitReached
     // (internal/core/auth) for the backend enforcement this mirrors.
-    isEnabled: (ctx) => ctx.editorLimit !== 1,
+    isEnabled: (ctx) => ctx.editorLimit !== 1 && !ctx.oauthEnabled,
     externalHref: (ctx) => ctx.userManagementUrl,
     Component: UserManagement,
   },
@@ -196,6 +197,7 @@ export function useSettingsSectionContext(): SettingsSectionContext {
   const totpAvailable = useConfigStore((s) => s.totpAvailable)
   const userManagementUrl = useConfigStore((s) => s.userManagementUrl)
   const editorLimit = useConfigStore((s) => s.editorLimit)
+  const oauthEnabled = useConfigStore((s) => s.oauthEnabled)
 
   return {
     role,
@@ -207,5 +209,6 @@ export function useSettingsSectionContext(): SettingsSectionContext {
     totpAvailable,
     userManagementUrl: userManagementUrl || undefined,
     editorLimit,
+    oauthEnabled,
   }
 }

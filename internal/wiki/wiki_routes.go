@@ -135,6 +135,7 @@ func (w *Wiki) buildAssetsRoutes() *wikiassets.Routes {
 		List:        wikiassets.NewListAssetsUseCase(w.tree, w.asset),
 		Rename:      wikiassets.NewRenameAssetUseCase(w.tree, w.asset, w.revision, w.log),
 		Delete:      wikiassets.NewDeleteAssetUseCase(w.tree, w.asset, w.revision, w.log),
+		TreeService: w.tree,
 		AuthService: w.auth,
 		AssetsDir:   w.asset.GetAssetsDir(),
 		Log:         w.log,
@@ -159,6 +160,7 @@ func (w *Wiki) buildSearchRoutes() *wikisearch.Routes {
 	return wikisearch.NewRoutes(wikisearch.RoutesConfig{
 		Search:            wikisearch.NewSearchUseCase(w.searchIndex, w.tags, w.tree, w.log),
 		GetIndexingStatus: wikisearch.NewGetIndexingStatusUseCase(w.status),
+		TreeService:       w.tree,
 		AuthService:       w.auth,
 	})
 }

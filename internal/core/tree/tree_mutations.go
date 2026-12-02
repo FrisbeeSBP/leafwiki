@@ -829,6 +829,93 @@ func (t *TreeService) SetPinned(id string, version string, pinned bool) (*Page, 
 	return &Page{PageNode: node, Content: content}, nil
 }
 
+// SetAccess updates the visibility ("inherit", "public", "private") and
+// per-user read/edit ACL lists on a page or section node.
+func (t *TreeService) SetAccess(id string, visibility string, allowedUsers []string, allowedEditors []string) (*Page, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.tree == nil {
+		return nil, ErrTreeNotLoaded
+	}
+
+	node := t.getNodeByIDLocked(id)
+	if node == nil {
+		return nil, ErrPageNotFound
+	}
+
+	vis := strings.TrimSpace(visibility)
+	if vis == "" || vis == "inherit" {
+		vis = ""
+	} else if vis != "public" && vis != "private" {
+		return nil, fmt.Errorf("invalid visibility: %q", visibility)
+	}
+
+	cleanUsers := normalizeACLSlice(allowedUsers)
+	cleanEditors := normalizeACLSlice(allowedEditors)
+
+	content, err := t.store.SetAccessFrontmatter(node, vis, cleanUsers, cleanEditors)
+	if err != nil {
+		return nil, fmt.Errorf("set access: %w", err)
+	}
+
+	node.Visibility = vis
+	node.AllowedUsers = cleanUsers
+	node.AllowedEditors = cleanEditors
+	return &Page{PageNode: node, Content: content}, nil
+}
+
+// SetAppearance updates the custom Phosphor icon and color on a page or section node.
+func (t *TreeService) SetAppearance(id string, icon string, color string) (*Page, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.tree == nil {
+		return nil, ErrTreeNotLoaded
+	}
+
+	node := t.getNodeByIDLocked(id)
+	if node == nil {
+		return nil, ErrPageNotFound
+	}
+
+	cleanIcon := strings.TrimSpace(icon)
+	cleanColor := strings.TrimSpace(color)
+
+	content, err := t.store.SetAppearanceFrontmatter(node, cleanIcon, cleanColor)
+	if err != nil {
+		return nil, fmt.Errorf("set appearance: %w", err)
+	}
+
+	node.Icon = cleanIcon
+	node.Color = cleanColor
+	return &Page{PageNode: node, Content: content}, nil
+}
+
+func normalizeACLSlice(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(in))
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			continue
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func (t *TreeService) SortPages(parentID string, orderedIDs []string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()

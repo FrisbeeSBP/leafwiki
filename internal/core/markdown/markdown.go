@@ -166,3 +166,14 @@ func (mf *MarkdownFile) SetLeafWikiMetadata(createdAt string, updatedAt string, 
 func (mf *MarkdownFile) SetLeafWikiPinned(pinned bool) {
 	mf.fm.LeafWikiPinned = pinned
 }
+
+func (mf *MarkdownFile) SetLeafWikiAppearance(icon string, color string) {
+	mf.fm.LeafWikiIcon = strings.TrimSpace(icon)
+	mf.fm.LeafWikiColor = strings.TrimSpace(color)
+}
+
+func (mf *MarkdownFile) SetLeafWikiAccess(visibility string, allowedUsers []string, allowedEditors []string) {
+	mf.fm.LeafWikiVisibility = strings.TrimSpace(visibility)
+	mf.fm.LeafWikiAllowedUsers = allowedUsers
+	mf.fm.LeafWikiAllowedEditors = allowedEditors
+}

@@ -100,6 +100,9 @@ func (f *NodeStore) syncManagedFrontmatter(mdFile *markdown.MarkdownFile, entry 
 		strings.TrimSpace(entry.Metadata.CreatorID),
 		strings.TrimSpace(entry.Metadata.LastAuthorID),
 	)
+	mdFile.SetLeafWikiPinned(entry.Pinned)
+	mdFile.SetLeafWikiAppearance(entry.Icon, entry.Color)
+	mdFile.SetLeafWikiAccess(entry.Visibility, entry.AllowedUsers, entry.AllowedEditors)
 }
 
 func (f *NodeStore) ensureSectionIndex(entry *PageNode) (string, error) {

@@ -41,6 +41,9 @@ type ConfigStore = {
   httpRemoteUserEnabled: boolean
   loginUrl: string
   logoutUrl: string
+  oauthEnabled: boolean
+  oauthUrl: string
+  oauthClientId: string
   userManagementUrl: string
   defaultLanguage: string
   error: string | null
@@ -97,6 +100,9 @@ export const useConfigStore = create<ConfigStore>((set) => ({
   httpRemoteUserEnabled: false,
   loginUrl: '',
   logoutUrl: '',
+  oauthEnabled: false,
+  oauthUrl: '',
+  oauthClientId: '',
   userManagementUrl: '',
   defaultLanguage: '',
   error: null,
@@ -148,6 +154,9 @@ export const useConfigStore = create<ConfigStore>((set) => ({
           httpRemoteUserEnabled: config.httpRemoteUserEnabled ?? false,
           loginUrl: config.loginUrl ?? '',
           logoutUrl: config.logoutUrl ?? '',
+          oauthEnabled: config.oauthEnabled ?? false,
+          oauthUrl: config.oauthUrl ?? '',
+          oauthClientId: config.oauthClientId ?? '',
           userManagementUrl: config.userManagementUrl ?? '',
           defaultLanguage: config.defaultLanguage ?? '',
           error: null,

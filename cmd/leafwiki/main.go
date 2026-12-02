@@ -410,6 +410,20 @@ func runServerCommand(_ context.Context, cmd *cli.Command, cfg *serverConfig) er
 		DefaultLanguage:        cfg.frontend.defaultLanguage,
 		LoginURL:               cfg.proxy.loginURL,
 		LogoutURL:              logoutURL,
+		OAuthEnabled:           cfg.auth.oauthEnabled,
+		OAuthURL:               strings.TrimRight(cfg.auth.oauthURL, "/"),
+		OAuthClientID:          cfg.auth.oauthClientID,
+		OAuthAPIURL:            strings.TrimRight(cfg.auth.oauthAPIURL, "/"),
+		OAuthValidator: func() *auth.JWKSValidator {
+			if !cfg.auth.oauthEnabled {
+				return nil
+			}
+			jwksURL := cfg.auth.oauthJWKSURL
+			if jwksURL == "" && cfg.auth.oauthURL != "" {
+				jwksURL = strings.TrimRight(cfg.auth.oauthURL, "/") + "/api/auth/.well-known/jwks.json"
+			}
+			return auth.NewJWKSValidator(jwksURL, cfg.auth.oauthJWKSFallbackURL)
+		}(),
 		WriteGate:              writeGate,
 	})
 

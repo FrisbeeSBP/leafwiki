@@ -73,8 +73,8 @@
 
 :root:not(.dark) .page-viewer__content .inline-code,
 :root:not(.dark) .markdown-editor__preview .inline-code {
-  background: hsl(var(--surface-alt)) !important;
-  color: hsl(var(--foreground)) !important;
+  background: var(--surface-alt) !important;
+  color: var(--foreground) !important;
 }
 
 :root:not(.dark) .page-viewer__content,
@@ -99,8 +99,8 @@
 
 .dark .page-viewer__content .inline-code,
 .dark .markdown-editor__preview .inline-code {
-  background: hsl(var(--surface-border)) !important;
-  color: hsl(var(--foreground)) !important;
+  background: var(--surface-border) !important;
+  color: var(--foreground) !important;
 }
 
 .dark .page-viewer__content,

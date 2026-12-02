@@ -60,7 +60,7 @@ export function DeleteUserDialog({ userId, username }: DeleteUserDialogProps) {
         },
       ]}
     >
-      <p className="text-muted text-sm">
+      <p className="text-muted-foreground text-sm">
         <Trans
           i18nKey="deleteUser.body"
           ns="users"

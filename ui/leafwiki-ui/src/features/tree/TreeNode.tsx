@@ -1,6 +1,10 @@
+import { SafeSvg } from '@/components/SafeSvg'
 import { SubpageCount } from '@/components/SubpageCount'
+import { PageAccessDialog } from '@/features/page/PageAccessDialog'
 import { TreeViewActionButton } from '@/features/tree/TreeViewActionButton'
 import { NODE_KIND_SECTION, PageNode } from '@/lib/api/pages'
+import { useIconPack } from '@/lib/iconPack'
+import { resolvePageColor } from '@/lib/pageColors'
 import {
   DIALOG_ADD_PAGE,
   DIALOG_DELETE_PAGE_CONFIRMATION,
@@ -12,6 +16,10 @@ import { useDialogsStore } from '@/stores/dialogs'
 import { useSessionStore } from '@/stores/session'
 import { useTreeStore } from '@/stores/tree'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
+import { Globe } from '@phosphor-icons/react/dist/csr/Globe'
+import { Lock } from '@phosphor-icons/react/dist/csr/Lock'
+import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { Users } from '@phosphor-icons/react/dist/csr/Users'
 import clsx from 'clsx'
 import { ChevronUp, FilePlus, FolderPlus } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
@@ -46,7 +54,23 @@ export const TreeNode = React.memo(function TreeNode({
     (s) => s.openMenuNodeId === node.id,
   )
   const isLoggedIn = useSessionStore((s) => s.user !== null)
+  const isAdmin = useSessionStore((s) => s.user?.role === 'admin')
+  const parentNode = useTreeStore((s) =>
+    node.parentId ? s.byId[node.parentId] : undefined,
+  )
+  const { getIconSvg } = useIconPack()
+  const [accessDialogOpen, setAccessDialogOpen] = useState(false)
   const isActive = isStoreActive
+  const nodeIconSvg = getIconSvg(node.icon)
+  const nodeIconColor = resolvePageColor(node.color)
+  const canEditNode = isAdmin || Boolean(node.canEdit)
+  const parentEffectiveVisibility =
+    parentNode?.effectiveVisibility ?? 'public'
+  const isPublic = (node.effectiveVisibility ?? 'public') === 'public'
+  const isPublicInsidePrivate =
+    isPublic && parentEffectiveVisibility === 'private'
+  const hasScopedMembers =
+    (node.allowedUsers?.length ?? 0) + (node.allowedEditors?.length ?? 0) > 0
   // Keeps this row visually distinct while the delete confirmation dialog
   // it opened is still on screen -- the "..." menu that triggered it closes
   // immediately, which otherwise left the target row indistinguishable
@@ -58,6 +82,11 @@ export const TreeNode = React.memo(function TreeNode({
   )
 
   const handleLinkClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (node.readable === false && node.kind === NODE_KIND_SECTION) {
+      event.preventDefault()
+      toggleNode(node.id)
+      return
+    }
     if (
       node.kind !== NODE_KIND_SECTION ||
       !isActive ||
@@ -107,20 +136,60 @@ export const TreeNode = React.memo(function TreeNode({
       <Link
         to={`/${node.path}`}
         state={createNavigationVisitState()}
-        className="tree-node__link"
+        className="tree-node__link flex items-center"
         data-testid={`tree-node-link-${node.id}`}
         aria-current={isActive ? 'page' : undefined}
         draggable={false}
         onClick={handleLinkClick}
       >
         <span
-          className={clsx('tree-node__title', {
+          className={clsx('tree-node__title flex items-center gap-1.5', {
             'tree-node__title--active': isActive,
             'tree-node__title--delete-target': isDeleteTarget,
           })}
         >
-          {node.title || t('treeActions.untitledPage')}
+          {nodeIconSvg && (
+            <span
+              className="inline-flex size-6 shrink-0 items-center"
+              style={{ color: nodeIconColor }}
+            >
+              <SafeSvg
+                svg={nodeIconSvg}
+                className="inline-flex size-6 items-center [&>svg]:size-full"
+              />
+            </span>
+          )}
+          <span className="truncate">
+            {node.title || t('treeActions.untitledPage')}
+          </span>
         </span>
+        {canEditNode && isPublicInsidePrivate && (
+          <span
+            className="text-primary/80 ml-1.5 inline-flex shrink-0 items-center self-center"
+            title="Публичная статья внутри приватного раздела (доступна без входа)"
+          >
+            <Globe className="size-3.5" />
+          </span>
+        )}
+        {canEditNode && !isPublic && hasScopedMembers && (
+          <span
+            className="text-muted-foreground ml-1.5 inline-flex shrink-0 items-center self-center"
+            title="Выдан персональный доступ пользователям"
+          >
+            <Users className="size-3.5" />
+          </span>
+        )}
+        {canEditNode &&
+          !isPublic &&
+          !hasScopedMembers &&
+          parentEffectiveVisibility === 'public' && (
+            <span
+              className="text-muted-foreground/80 ml-1.5 inline-flex shrink-0 items-center self-center"
+              title="Приватно"
+            >
+              <Lock className="size-3.5" />
+            </span>
+          )}
         {node.kind === NODE_KIND_SECTION && (
           <SubpageCount
             count={node.children?.length ?? 0}
@@ -192,7 +261,20 @@ export const TreeNode = React.memo(function TreeNode({
           {linkText}
           {(isMobile || hovered || isActionsMenuOpen) && (
             <div className={clsx('tree-node__actions', treeActionButtonStyle)}>
-              {!readOnlyMode && (
+              {isAdmin && (
+                <TreeViewActionButton
+                  actionName="access"
+                  icon={
+                    <ShieldCheck
+                      size={16}
+                      className="tree-node__action-icon text-primary"
+                    />
+                  }
+                  tooltip="Настройки доступа и видимости"
+                  onClick={() => setAccessDialogOpen(true)}
+                />
+              )}
+              {(!readOnlyMode || canEditNode) && canEditNode && (
                 <TreeViewActionButton
                   actionName="add"
                   icon={
@@ -217,6 +299,15 @@ export const TreeNode = React.memo(function TreeNode({
           )}
         </div>
       </div>
+
+      {isAdmin && (
+        <PageAccessDialog
+          open={accessDialogOpen}
+          onOpenChange={setAccessDialogOpen}
+          node={node}
+          parentEffectiveVisibility={parentEffectiveVisibility}
+        />
+      )}
 
       <div
         className={clsx('tree-node__children', {

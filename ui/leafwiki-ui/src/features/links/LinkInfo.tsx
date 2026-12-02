@@ -106,7 +106,7 @@ export function BacklinkInfo() {
                           </span>
                           <span className="ml-1">
                             {ol.to_page_title ? `${ol.to_page_title} ` : ''}
-                            <span className="text-muted font-mono text-xs">
+                            <span className="text-muted-foreground font-mono text-xs">
                               {ol.to_path}
                             </span>
                           </span>

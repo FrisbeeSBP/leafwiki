@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/perber/wiki/internal/core/access"
 	coreauth "github.com/perber/wiki/internal/core/auth"
 	"github.com/perber/wiki/internal/core/markdown"
 	sharederrors "github.com/perber/wiki/internal/core/shared/errors"
@@ -44,6 +45,7 @@ type Routes struct {
 	listFavorites   *ListFavoritesUseCase
 	userResolver    *coreauth.UserResolver
 	authService     *coreauth.AuthService
+	aclEnabled      bool
 }
 
 // RoutesConfig holds the dependencies required to build a Routes instance.
@@ -101,6 +103,7 @@ func NewRoutes(cfg RoutesConfig) *Routes {
 // RegisterRoutes implements RouteRegistrar.
 func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 	opts := ctx.Opts
+	r.aclEnabled = opts.OAuthEnabled
 
 	// Read routes registered once, gated per request so they can flip between
 	// authenticated-only and public without a restart (see APIReadGroup).
@@ -116,24 +119,38 @@ func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 	// mode (writes, editor-gated reads, per-user favorites).
 	authGroup := ctx.APIAuthGroup(r.authService)
 
-	authGroup.GET("/pages/slug-suggestion", authmw.RequireEditorOrAdmin(), r.handleSuggestSlug)
-	authGroup.POST("/pages", authmw.RequireEditorOrAdmin(), r.handleCreate)
-	authGroup.PUT(pagesIdRoutePath, authmw.RequireEditorOrAdmin(), r.handleUpdate)
-	authGroup.DELETE(pagesIdRoutePath, authmw.RequireEditorOrAdmin(), r.handleDelete)
-	authGroup.PUT("/pages/:id/move", authmw.RequireEditorOrAdmin(), r.handleMove)
-	authGroup.PUT("/pages/:id/sort", authmw.RequireEditorOrAdmin(), r.handleSort)
-	authGroup.PUT("/pages/:id/pin", authmw.RequireEditorOrAdmin(), r.handlePin)
+	editOrAdmin := func(param string) gin.HandlerFunc {
+		if r.aclEnabled {
+			return r.requireEditPermission(param)
+		}
+		return authmw.RequireEditorOrAdmin()
+	}
+
+	if r.aclEnabled {
+		authGroup.GET("/pages/slug-suggestion", r.handleSuggestSlug)
+		authGroup.POST("/pages", r.handleCreate)
+	} else {
+		authGroup.GET("/pages/slug-suggestion", authmw.RequireEditorOrAdmin(), r.handleSuggestSlug)
+		authGroup.POST("/pages", authmw.RequireEditorOrAdmin(), r.handleCreate)
+	}
+	authGroup.PUT(pagesIdRoutePath, editOrAdmin("id"), r.handleUpdate)
+	authGroup.DELETE(pagesIdRoutePath, editOrAdmin("id"), r.handleDelete)
+	authGroup.PUT("/pages/:id/move", editOrAdmin("id"), r.handleMove)
+	authGroup.PUT("/pages/:id/sort", editOrAdmin("id"), r.handleSort)
+	authGroup.PUT("/pages/:id/pin", editOrAdmin("id"), r.handlePin)
+	authGroup.PUT("/pages/:id/access", authmw.RequireAdmin(opts.AuthDisabled), r.handleSetAccess)
+	authGroup.PUT("/pages/:id/appearance", editOrAdmin("id"), r.handleSetAppearance)
 	// Favorites are a personal bookmark, not an editorial action — any
 	// authenticated user (already enforced by authGroup) may set their own.
 	authGroup.PUT("/pages/:id/favorite", r.handleAddFavorite)
 	authGroup.DELETE("/pages/:id/favorite", r.handleRemoveFavorite)
 	authGroup.GET("/favorites", r.handleListFavorites)
-	authGroup.POST("/pages/ensure", authmw.RequireEditorOrAdmin(), r.handleEnsurePath)
-	authGroup.POST("/pages/convert/:id", authmw.RequireEditorOrAdmin(), r.handleConvert)
-	authGroup.POST("/pages/copy/:id", authmw.RequireEditorOrAdmin(), r.handleCopy)
+	authGroup.POST("/pages/ensure", authmw.RequireAdmin(opts.AuthDisabled), r.handleEnsurePath)
+	authGroup.POST("/pages/convert/:id", editOrAdmin("id"), r.handleConvert)
+	authGroup.POST("/pages/copy/:id", editOrAdmin("id"), r.handleCopy)
 	if opts.EnableLinkRefactor {
-		authGroup.POST("/pages/:id/refactor/preview", authmw.RequireEditorOrAdmin(), r.handleRefactorPreview)
-		authGroup.POST("/pages/:id/refactor/apply", authmw.RequireEditorOrAdmin(), r.handleRefactorApply)
+		authGroup.POST("/pages/:id/refactor/preview", editOrAdmin("id"), r.handleRefactorPreview)
+		authGroup.POST("/pages/:id/refactor/apply", editOrAdmin("id"), r.handleRefactorApply)
 	}
 }
 
@@ -141,6 +158,10 @@ func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 
 func (r *Routes) handleGetTree(c *gin.Context) {
 	root := r.treeService.GetTree()
+	if r.aclEnabled {
+		c.JSON(http.StatusOK, dto.ToAPINodeForUser(root, "", r.userResolver, authmw.TryGetUser(c), true))
+		return
+	}
 	depthStr := strings.TrimSpace(c.Query("depth"))
 	if depthStr == "" {
 		c.JSON(http.StatusOK, dto.ToAPINode(root, "", r.userResolver))
@@ -161,6 +182,10 @@ func (r *Routes) handleGetPage(c *gin.Context) {
 		respondWithPageError(c, err)
 		return
 	}
+	if !r.canReadNode(c, view.Page.PageNode) {
+		respondWithPageError(c, tree.ErrPageNotFound)
+		return
+	}
 	r.respondPageView(c, view, -1)
 }
 
@@ -170,6 +195,10 @@ func (r *Routes) handleGetByPath(c *gin.Context) {
 	})
 	if err != nil {
 		respondWithPageError(c, err)
+		return
+	}
+	if !r.canReadNode(c, view.Page.PageNode) {
+		respondWithPageError(c, tree.ErrPageNotFound)
 		return
 	}
 	depth := 0
@@ -186,6 +215,17 @@ func (r *Routes) handleFindByTitle(c *gin.Context) {
 		return
 	}
 	out := r.queries.FindByTitle(title)
+	if r.aclEnabled && out != nil {
+		filtered := make([]WikiLinkMatch, 0, len(out.Matches))
+		for _, m := range out.Matches {
+			node, err := r.treeService.FindPageByID(m.ID)
+			if err == nil && r.canReadNode(c, node) {
+				filtered = append(filtered, m)
+			}
+		}
+		out.Matches = filtered
+		out.Count = len(filtered)
+	}
 	c.JSON(http.StatusOK, out)
 }
 
@@ -196,6 +236,21 @@ func (r *Routes) handleLookupPath(c *gin.Context) {
 		respondWithPageError(c, err)
 		return
 	}
+	if r.aclEnabled && lookup != nil {
+		for i := range lookup.Segments {
+			seg := &lookup.Segments[i]
+			if seg.ID == nil || *seg.ID == "" {
+				continue
+			}
+			node, err := r.treeService.FindPageByID(*seg.ID)
+			if err != nil || !r.canReadNode(c, node) {
+				seg.ID = nil
+				seg.Kind = nil
+				seg.Exists = false
+				lookup.Exists = false
+			}
+		}
+	}
 	c.JSON(http.StatusOK, lookup)
 }
 
@@ -204,6 +259,13 @@ func (r *Routes) handleResolvePermalink(c *gin.Context) {
 	if id == "" {
 		respondWithPageStatusError(c, http.StatusBadRequest, ErrCodePageMissingID, "Page ID is required", "page id is required")
 		return
+	}
+	if r.aclEnabled {
+		node, err := r.treeService.FindPageByID(id)
+		if err != nil || !r.canReadNode(c, node) {
+			respondWithPageError(c, tree.ErrPageNotFound)
+			return
+		}
 	}
 	target, err := r.queries.ResolvePermalink(id)
 	if err != nil {
@@ -237,6 +299,8 @@ func (r *Routes) handleCreate(c *gin.Context) {
 		Title    string  `json:"title" binding:"required"`
 		Slug     string  `json:"slug" binding:"required"`
 		Kind     *string `json:"kind"`
+		Icon     string  `json:"icon"`
+		Color    string  `json:"color"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondWithPageStatusError(c, http.StatusBadRequest, ErrCodePageInvalidRequest, errInvalidRequestUserMsg, errInvalidRequestLogMsg)
@@ -246,6 +310,17 @@ func (r *Routes) handleCreate(c *gin.Context) {
 	if user == nil {
 		return
 	}
+	if r.aclEnabled && !access.IsAdmin(user) {
+		if req.ParentID == nil || strings.TrimSpace(*req.ParentID) == "" || *req.ParentID == "root" {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Admin privileges required to create root pages"})
+			return
+		}
+		parentNode := r.findNodeByID(*req.ParentID)
+		if parentNode == nil || !access.CanEdit(user, parentNode) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Edit permission required on parent folder"})
+			return
+		}
+	}
 	kind := kindFromString(req.Kind)
 	out, err := r.createPage.Execute(c.Request.Context(), CreatePageInput{
 		UserID: user.ID, ParentID: req.ParentID, Title: req.Title, Slug: req.Slug, Kind: &kind,
@@ -253,6 +328,11 @@ func (r *Routes) handleCreate(c *gin.Context) {
 	if err != nil {
 		respondWithPageError(c, err)
 		return
+	}
+	if strings.TrimSpace(req.Icon) != "" || strings.TrimSpace(req.Color) != "" {
+		if updated, err := r.treeService.SetAppearance(out.Page.ID, req.Icon, req.Color); err == nil {
+			out.Page = updated
+		}
 	}
 	r.respondPage(c, http.StatusCreated, out.Page)
 }
@@ -571,7 +651,12 @@ func (r *Routes) handleRefactorApply(c *gin.Context) {
 }
 
 func (r *Routes) respondPage(c *gin.Context, status int, page *tree.Page) {
-	apiPage := dto.ToAPIPage(page, r.userResolver)
+	var apiPage *dto.Page
+	if r.aclEnabled {
+		apiPage = dto.ToAPIPageForUser(page, r.userResolver, authmw.TryGetUser(c), true)
+	} else {
+		apiPage = dto.ToAPIPage(page, r.userResolver)
+	}
 	r.enrichPageMetadata(apiPage)
 	c.JSON(status, apiPage)
 }
@@ -579,7 +664,12 @@ func (r *Routes) respondPage(c *gin.Context, status int, page *tree.Page) {
 // respondPageView writes a page view as returned by the read endpoints;
 // depth limits how many child levels are included (negative: all).
 func (r *Routes) respondPageView(c *gin.Context, view *PageView, depth int) {
-	apiPage := dto.ToAPIPageWithDepth(view.Page, r.userResolver, depth)
+	var apiPage *dto.Page
+	if r.aclEnabled {
+		apiPage = dto.ToAPIPageForUser(view.Page, r.userResolver, authmw.TryGetUser(c), true)
+	} else {
+		apiPage = dto.ToAPIPageWithDepth(view.Page, r.userResolver, depth)
+	}
 	apiPage.Tags = view.Tags
 	apiPage.Properties = view.Properties
 	c.JSON(http.StatusOK, apiPage)

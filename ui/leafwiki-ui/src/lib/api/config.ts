@@ -43,6 +43,9 @@ export type Config = {
   httpRemoteUserEnabled: boolean
   loginUrl: string
   logoutUrl: string
+  oauthEnabled?: boolean
+  oauthUrl?: string
+  oauthClientId?: string
   userManagementUrl: string
   defaultLanguage: string
 }

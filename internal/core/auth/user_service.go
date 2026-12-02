@@ -570,3 +570,89 @@ func (s *UserService) Close() error {
 func (s *UserService) suspendStore() error {
 	return s.store.suspend()
 }
+
+// UpsertOAuthUser creates or updates a local LeafWiki user record keyed by
+// Frisbee OAuth's stable subject UUID (claims.Sub). Frisbee "admin" maps to
+// RoleAdmin; all other roles map to RoleViewer (granular per-page/folder edit
+// permissions are controlled via leafwiki_allowed_editors).
+func (s *UserService) UpsertOAuthUser(claims *OAuthClaims) (*User, error) {
+	if claims == nil || strings.TrimSpace(claims.Sub) == "" {
+		return nil, ErrOAuthTokenInvalid
+	}
+
+	targetRole := RoleViewer
+	if strings.EqualFold(claims.Role, "admin") {
+		targetRole = RoleAdmin
+	}
+
+	shortID := claims.Sub
+	if len(shortID) > 8 {
+		shortID = shortID[:8]
+	}
+
+	username := strings.TrimSpace(claims.Name)
+	if username == "" {
+		username = strings.TrimSpace(claims.Username)
+	}
+	if username == "" {
+		username = "user-" + shortID
+	}
+
+	avatarURL := strings.TrimSpace(claims.AvatarURL)
+
+	email := strings.TrimSpace(claims.Email)
+	if email == "" {
+		email = fmt.Sprintf("%s@oauth.frisbee.local", claims.Sub)
+	}
+
+	existing, err := s.store.GetUserByID(claims.Sub)
+	if err == nil && existing != nil {
+		updated := *existing
+		updated.Role = targetRole
+		updated.AvatarURL = avatarURL
+		if username != "" && username != existing.Username {
+			if other, err := s.store.GetUserByUsername(username); err != nil || other == nil || other.ID == existing.ID {
+				updated.Username = username
+			}
+		}
+		if email != "" && email != existing.Email {
+			if other, err := s.store.GetUserByEmail(email); err != nil || other == nil || other.ID == existing.ID {
+				updated.Email = email
+			}
+		}
+		if err := s.store.UpdateUser(&updated); err != nil {
+			return nil, err
+		}
+		return &updated, nil
+	}
+
+	// Ensure unique username/email against any existing legacy accounts.
+	if other, err := s.store.GetUserByUsername(username); err == nil && other != nil {
+		username = fmt.Sprintf("%s-%s", username, shortID)
+	}
+	if other, err := s.store.GetUserByEmail(email); err == nil && other != nil {
+		email = fmt.Sprintf("%s+%s@oauth.frisbee.local", shortID, claims.Sub)
+	}
+
+	randomSecret, err := shared.GenerateUniqueID()
+	if err != nil {
+		return nil, err
+	}
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(randomSecret+"-oauth-only"), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+
+	newUser := &User{
+		ID:        claims.Sub,
+		Username:  username,
+		Email:     email,
+		Password:  string(hashedPassword),
+		Role:      targetRole,
+		AvatarURL: avatarURL,
+	}
+	if err := s.store.CreateUser(newUser); err != nil {
+		return nil, err
+	}
+	return newUser, nil
+}

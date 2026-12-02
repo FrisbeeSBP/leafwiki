@@ -8,17 +8,19 @@ type PublicUser struct {
 	Username        string `json:"username"`
 	Email           string `json:"email"`
 	Role            string `json:"role"`
+	AvatarURL       string `json:"avatarUrl,omitempty"`
 	TOTPEnabled     bool   `json:"totpEnabled"`
 	MustSetPassword bool   `json:"mustSetPassword"`
 }
 
 // User represents a user object with sensitive information.
 type User struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
-	Password string `json:"password"`
-	Email    string `json:"email"`
-	Role     string `json:"role"`
+	ID        string `json:"id"`
+	Username  string `json:"username"`
+	Password  string `json:"password"`
+	Email     string `json:"email"`
+	Role      string `json:"role"`
+	AvatarURL string `json:"avatarUrl,omitempty"`
 
 	// MustSetPassword is true for a user created via InviteUser who hasn't
 	// yet accepted their invite (see UserService.InviteUser/CompleteInvite):
@@ -46,6 +48,7 @@ func (u *User) ToPublicUser() *PublicUser {
 		Username:        u.Username,
 		Email:           u.Email,
 		Role:            u.Role,
+		AvatarURL:       u.AvatarURL,
 		TOTPEnabled:     u.TOTPEnabled,
 		MustSetPassword: u.MustSetPassword,
 	}

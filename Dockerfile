@@ -5,7 +5,7 @@ ARG APP_VERSION
 COPY ./ui/leafwiki-ui/package*.json ./
 RUN npm ci --ignore-scripts
 COPY ./ui/leafwiki-ui/ ./
-RUN VITE_API_URL=/ APP_VERSION=${APP_VERSION} npm run build
+RUN NODE_OPTIONS="--max-old-space-size=1536" VITE_API_URL=/ APP_VERSION=${APP_VERSION} npm run build
 
 # Step 2: Backend + Build binary
 FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS backend-build

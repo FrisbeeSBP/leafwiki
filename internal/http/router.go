@@ -184,6 +184,11 @@ type RouterOptions struct {
 	DefaultLanguage         string                   // Optional default UI language code (e.g. "de"); frontend applies it only if it matches a language it ships
 	LoginURL                string                   // Optional URL the frontend redirects to instead of showing the built-in login form
 	LogoutURL               string                   // Optional URL the frontend redirects to after logout
+	OAuthEnabled            bool                     // Whether Frisbee OAuth 2.0 PKCE login is active (disables local password login)
+	OAuthURL                string                   // Public Frisbee OAuth base URL exposed to the SPA
+	OAuthClientID           string                   // Public Frisbee OAuth client ID exposed to the SPA
+	OAuthAPIURL             string                   // Internal Frisbee OAuth API base URL for admin user search
+	OAuthValidator          *coreauth.JWKSValidator  // RS256 JWKS validator for Frisbee OAuth access tokens
 	WriteGate               *restore.WriteGate       // Optional; when set, gates mutating requests while a restore is in progress. nil disables the middleware entirely (no snapshot/restore enabled)
 
 	// TrustedProxies are the proxies whose X-Forwarded-For is believed when

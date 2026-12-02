@@ -10,7 +10,7 @@
 // up right after i18next.init().
 
 import { setDefaultOptions } from 'date-fns'
-import { de, enUS, es, fr, zhCN, type Locale } from 'date-fns/locale'
+import { de, enUS, es, fr, ru, zhCN, type Locale } from 'date-fns/locale'
 import i18next from 'i18next'
 
 const DATE_FNS_LOCALES: Record<string, Locale> = {
@@ -18,6 +18,7 @@ const DATE_FNS_LOCALES: Record<string, Locale> = {
   de,
   es,
   fr,
+  ru,
   zh: zhCN,
 }
 
@@ -26,6 +27,7 @@ const BCP47_TAGS: Record<string, string> = {
   de: 'de-DE',
   es: 'es-ES',
   fr: 'fr-FR',
+  ru: 'ru-RU',
   zh: 'zh-CN',
 }
 

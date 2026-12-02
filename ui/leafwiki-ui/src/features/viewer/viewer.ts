@@ -13,6 +13,7 @@ interface ViewerState {
   notFound: boolean
   page: Page | null
   setError: (error: string | null) => void
+  setPage: (page: Page | null) => void
   clear: () => void
   loadPageData: (path: string) => Promise<void>
 }
@@ -25,6 +26,7 @@ export const useViewerStore = create<ViewerState>((set) => ({
   notFound: false,
   page: null,
   setError: (error) => set({ error }),
+  setPage: (page) => set({ page }),
   clear: () => {
     loadController?.abort()
     loadController = null

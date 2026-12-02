@@ -12,6 +12,7 @@ import {
 } from './lazy-routes'
 import { settingsSections } from '@/lib/registries/settingsSectionRegistry'
 import ExternalRedirect from '../auth/ExternalRedirect'
+import OAuthCallbackPage from '../auth/OAuthCallbackPage'
 import SettingsIndexRedirect from '../settings/SettingsIndexRedirect'
 import SettingsLayout from '../settings/SettingsLayout'
 import SettingsSectionGuard from '../settings/SettingsSectionGuard'
@@ -25,13 +26,24 @@ export const createLeafWikiRouter = (
   loginUrl: string,
   smtpEnabled: boolean,
   basename?: string,
+  oauthEnabled = false,
 ) =>
   createBrowserRouter(
     [
       {
+        path: '/callback',
+        element: authDisabled ? (
+          <Navigate to="/" replace />
+        ) : (
+          <OAuthCallbackPage />
+        ),
+      },
+      {
         path: '/login',
         element: authDisabled ? (
           <Navigate to="/" replace />
+        ) : oauthEnabled ? (
+          <OAuthCallbackPage />
         ) : loginUrl ? (
           <ExternalRedirect to={loginUrl} />
         ) : (
@@ -47,7 +59,7 @@ export const createLeafWikiRouter = (
       {
         path: '/forgot-password',
         element:
-          authDisabled || loginUrl || !smtpEnabled ? (
+          authDisabled || oauthEnabled || loginUrl || !smtpEnabled ? (
             <Navigate to="/login" replace />
           ) : (
             <ForgotPasswordForm />
@@ -56,7 +68,7 @@ export const createLeafWikiRouter = (
       {
         path: '/reset-password',
         element:
-          authDisabled || loginUrl || !smtpEnabled ? (
+          authDisabled || oauthEnabled || loginUrl || !smtpEnabled ? (
             <Navigate to="/login" replace />
           ) : (
             <ResetPasswordPage />
@@ -65,7 +77,7 @@ export const createLeafWikiRouter = (
       {
         path: '/accept-invite',
         element:
-          authDisabled || loginUrl || !smtpEnabled ? (
+          authDisabled || oauthEnabled || loginUrl || !smtpEnabled ? (
             <Navigate to="/login" replace />
           ) : (
             <AcceptInvitePage />

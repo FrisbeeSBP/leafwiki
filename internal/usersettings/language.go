@@ -7,6 +7,7 @@ import "sort"
 // TestAllowedLanguages_MatchShippedUILocales fails when they drift.
 var allowedLanguages = map[string]bool{
 	DefaultLanguage: true,
+	"en":            true,
 	"de":            true,
 	"es":            true,
 	"fr":            true,

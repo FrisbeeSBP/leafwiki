@@ -22,6 +22,7 @@ function App() {
   const authDisabled = useConfigStore((s) => s.authDisabled)
   const enableRevision = useConfigStore((s) => s.enableRevision)
   const loginUrl = useConfigStore((s) => s.loginUrl)
+  const oauthEnabled = useConfigStore((s) => s.oauthEnabled)
   const smtpEnabled = useConfigStore((s) => s.smtpEnabled)
   const loadBranding = useBrandingStore((s) => s.loadBranding)
   const lastConfigErrorRef = useRef<string | null>(null)
@@ -91,8 +92,16 @@ function App() {
         loginUrl,
         smtpEnabled,
         BASE_PATH || undefined,
+        oauthEnabled,
       ),
-    [isReadOnlyViewer, authDisabled, enableRevision, loginUrl, smtpEnabled],
+    [
+      isReadOnlyViewer,
+      authDisabled,
+      enableRevision,
+      loginUrl,
+      smtpEnabled,
+      oauthEnabled,
+    ],
   )
 
   return (

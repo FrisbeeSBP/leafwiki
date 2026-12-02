@@ -218,7 +218,7 @@ export default function SnapshotSettings() {
                   {restorePhaseLabel}
                 </div>
                 {isResyncPhase && (
-                  <div className="text-muted text-xs">
+                  <div className="text-muted-foreground text-xs">
                     {tRestore('resyncTailLabel')}
                   </div>
                 )}
@@ -243,7 +243,7 @@ export default function SnapshotSettings() {
         <div className="settings__preview">
           <span className="settings__preview-label">{t('statusLabel')}</span>
           {isLoading ? (
-            <Loader2 className="text-muted h-4 w-4 animate-spin" />
+            <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
           ) : enabled ? (
             <span className="settings__pill settings__pill-success text-success font-medium">
               {t('statusEnabled')}
@@ -274,12 +274,12 @@ export default function SnapshotSettings() {
               </span>
               <span className="text-interface-text text-sm">
                 {isLoading ? (
-                  <span className="text-muted flex items-center gap-2">
+                  <span className="text-muted-foreground flex items-center gap-2">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     {t('loading')}
                   </span>
                 ) : isRunning ? (
-                  <span className="text-muted flex items-center gap-2">
+                  <span className="text-muted-foreground flex items-center gap-2">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     {t('running')}
                   </span>
@@ -342,7 +342,7 @@ export default function SnapshotSettings() {
             </p>
 
             {isListLoading ? (
-              <Loader2 className="text-muted h-4 w-4 animate-spin" />
+              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
             ) : snapshots.length === 0 ? (
               <p className="settings__hint">{t('listEmpty')}</p>
             ) : (
@@ -353,7 +353,7 @@ export default function SnapshotSettings() {
                       <span className="text-interface-text text-sm font-medium">
                         {formatDateTime(snap.createdAt) || snap.id}
                       </span>
-                      <span className="text-muted text-xs">
+                      <span className="text-muted-foreground text-xs">
                         {formatBytes(snap.sizeBytes)}
                       </span>
                     </div>

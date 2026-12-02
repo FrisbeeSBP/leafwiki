@@ -6,22 +6,28 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/perber/wiki/internal/core/access"
 	coreauth "github.com/perber/wiki/internal/core/auth"
+	"github.com/perber/wiki/internal/core/tree"
 	httpinternal "github.com/perber/wiki/internal/http"
 	"github.com/perber/wiki/internal/http/dto"
+	authmw "github.com/perber/wiki/internal/http/middleware/auth"
 )
 
 // Routes is the RouteRegistrar for the search domain.
 type Routes struct {
 	search            *SearchUseCase
 	getIndexingStatus *GetIndexingStatusUseCase
+	treeService       *tree.TreeService
 	authService       *coreauth.AuthService
+	aclEnabled        bool
 }
 
 // RoutesConfig holds the dependencies required to build a Routes instance.
 type RoutesConfig struct {
 	Search            *SearchUseCase
 	GetIndexingStatus *GetIndexingStatusUseCase
+	TreeService       *tree.TreeService
 	AuthService       *coreauth.AuthService
 }
 
@@ -30,12 +36,14 @@ func NewRoutes(cfg RoutesConfig) *Routes {
 	return &Routes{
 		search:            cfg.Search,
 		getIndexingStatus: cfg.GetIndexingStatus,
+		treeService:       cfg.TreeService,
 		authService:       cfg.AuthService,
 	}
 }
 
 // RegisterRoutes implements RouteRegistrar.
 func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
+	r.aclEnabled = ctx.Opts.OAuthEnabled
 	// Registered once, gated per request so these reads can flip between
 	// authenticated-only and public without a restart (see APIReadGroup).
 	readGroup := ctx.APIReadGroup(r.authService)
@@ -93,7 +101,38 @@ func (r *Routes) handleSearch(c *gin.Context) {
 		respondWithSearchError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, dto.ToSearchResult(out.Result))
+	res := dto.ToSearchResult(out.Result)
+	if r.aclEnabled && r.treeService != nil {
+		user := authmw.TryGetUser(c)
+		if !access.IsAdmin(user) {
+			root := r.treeService.GetTree()
+			filtered := make([]dto.SearchResultItem, 0, len(res.Items))
+			for _, item := range res.Items {
+				node := findSearchNode(root, item.PageID)
+				if node != nil && access.CanRead(user, node) {
+					filtered = append(filtered, item)
+				}
+			}
+			res.Items = filtered
+			res.Count = len(filtered)
+		}
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+func findSearchNode(node *tree.PageNode, id string) *tree.PageNode {
+	if node == nil {
+		return nil
+	}
+	if node.ID == id {
+		return node
+	}
+	for _, ch := range node.Children {
+		if found := findSearchNode(ch, id); found != nil {
+			return found
+		}
+	}
+	return nil
 }
 
 // handleGetIndexingStatus handles GET /api/search/status

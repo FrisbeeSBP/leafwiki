@@ -1,0 +1,43 @@
+{
+  "sidebar": {
+    "explorerTab": "Проводник",
+    "searchTab": "Поиск"
+  },
+  "errorBoundary": {
+    "heading": "Что-то пошло не так",
+    "body": "Произошла непредвиденная ошибка. Обычно помогает перезагрузка страницы.",
+    "reloadButton": "Перезагрузить страницу",
+    "tryRecoverButton": "Попробовать восстановить",
+    "detailsSummary": "Подробности ошибки"
+  },
+  "page404": {
+    "heading": "Страница не найдена",
+    "body": "Страница, которую вы ищете, не существует.",
+    "createPrompt": "Создайте страницу, нажав на кнопку ниже.",
+    "createButton": "Создать страницу"
+  },
+  "unsavedChangesDialog": {
+    "title": "Несохранённые изменения",
+    "description": "У вас есть несохранённые изменения. Вы уверены, что хотите покинуть эту страницу? Несохранённые данные будут потеряны.",
+    "cancelButton": "Отмена",
+    "leaveAnywayButton": "Всё равно уйти"
+  },
+  "dialog": {
+    "closeSrOnly": "Закрыть"
+  },
+  "validation": {
+    "failedToast": "Ошибка валидации"
+  },
+  "configLoad": {
+    "fetchErrorFallback": "Не удалось загрузить конфигурацию: {{status}} {{statusText}}",
+    "errorFallback": "Не удалось загрузить конфигурацию"
+  },
+  "language": {
+    "selfName": "Русский"
+  },
+  "pagination": {
+    "prev": "← Назад",
+    "next": "Далее →",
+    "pageOf": "Страница {{page}} из {{total}}"
+  }
+}

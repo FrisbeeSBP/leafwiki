@@ -42,7 +42,7 @@ export function getAvailableLanguages(): AvailableLanguage[] {
 }
 
 i18next.use(initReactI18next).init({
-  lng: 'en',
+  lng: 'ru',
   fallbackLng: 'en',
   resources,
   interpolation: {

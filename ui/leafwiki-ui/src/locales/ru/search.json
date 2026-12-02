@@ -1,0 +1,66 @@
+{
+  "input": {
+    "placeholder": "Поиск...",
+    "clearButton": "Очистить",
+    "minLengthHint_one": "Введите хотя бы {{count}} символ для поиска.",
+    "minLengthHint_other": "Введите хотя бы {{count}} символов для поиска."
+  },
+  "tags": {
+    "accordionTitle": "Все теги",
+    "available_one": "Доступен {{count}} тег",
+    "available_other": "Доступно тегов: {{count}}",
+    "selected_one": "Выбран {{count}} тег",
+    "selected_other": "Выбрано тегов: {{count}}",
+    "loading": "Загрузка тегов…",
+    "error": "Не удалось загрузить теги.",
+    "clearFilter": "Сбросить фильтр по тегам"
+  },
+  "results": {
+    "loading": "Загрузка результатов...",
+    "noResults": "Ничего не найдено.",
+    "resultSummary_one": "Найден <bold>{{count}}</bold> результат по запросу",
+    "resultSummary_other": "Найдено результатов: <bold>{{count}}</bold> по запросу",
+    "filterQuery": "«{{query}}»",
+    "filterQueryWithTags_one": "«{{query}}» с {{count}} тегом",
+    "filterQueryWithTags_other": "«{{query}}» с {{count}} тегами",
+    "filterTagged": "с тегом «{{tag}}»",
+    "filterTaggedWith_one": "с {{count}} тегом",
+    "filterTaggedWith_other": "с {{count}} тегами"
+  },
+  "resultCard": {
+    "kindPage": "Страница",
+    "kindSection": "Раздел"
+  },
+  "help": {
+    "buttonLabel": "Справка по синтаксису поиска",
+    "title": "Подсказки по поиску",
+    "prefix": {
+      "example": "install",
+      "description": "Ищет по началу слова, например, находит Installation"
+    },
+    "allWords": {
+      "example": "wiki backup",
+      "description": "Должны присутствовать все слова"
+    },
+    "phrase": {
+      "example": "\"точная фраза\"",
+      "description": "Слова именно в таком порядке"
+    },
+    "column": {
+      "example": "title:слово",
+      "description": "Только в заголовках; также доступны headings: и content:"
+    },
+    "or": {
+      "example": "docker OR podman",
+      "description": "Любое из слов; OR пишется заглавными, строчное or считается обычным словом"
+    },
+    "not": {
+      "example": "wiki NOT draft",
+      "description": "Исключает страницы со вторым словом; NOT пишется заглавными"
+    },
+    "wildcard": {
+      "example": "instal*",
+      "description": "Явный поиск по префиксу"
+    }
+  }
+}

@@ -110,11 +110,21 @@ func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 	loginRateLimiter := security.NewRateLimiter(10, 5*time.Minute, true)
 
 	nonAuth := ctx.Base.Group("/api")
-	nonAuth.POST("/auth/login", loginRateLimiter, r.handleLogin(ctx))
-	// Shares loginRateLimiter's per-IP budget with /auth/login: both steps of the
-	// same handshake draw from one bucket, since both are exposed to credential/code
-	// guessing before a session exists.
-	nonAuth.POST("/auth/login/totp", loginRateLimiter, r.handleLoginTOTP(ctx))
+	nonAuth.GET("/icon-pack", r.handleIconPack)
+	if opts.OAuthEnabled {
+		disabledLocalLogin := func(c *gin.Context) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Local password login is disabled; sign in with Frisbee OAuth"})
+		}
+		nonAuth.POST("/auth/login", disabledLocalLogin)
+		nonAuth.POST("/auth/login/totp", disabledLocalLogin)
+		nonAuth.POST("/auth/oauth/exchange", loginRateLimiter, r.handleOAuthExchange(ctx))
+	} else {
+		nonAuth.POST("/auth/login", loginRateLimiter, r.handleLogin(ctx))
+		// Shares loginRateLimiter's per-IP budget with /auth/login: both steps of the
+		// same handshake draw from one bucket, since both are exposed to credential/code
+		// guessing before a session exists.
+		nonAuth.POST("/auth/login/totp", loginRateLimiter, r.handleLoginTOTP(ctx))
+	}
 	if DisableRefreshTokenRateLimit == "true" {
 		nonAuth.POST("/auth/refresh-token", r.handleRefreshToken(ctx))
 	} else {
@@ -143,6 +153,7 @@ func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 	sessionOnly := authmw.RequireCookieSession()
 
 	authGroup.POST("/auth/logout", sessionOnly, r.handleLogout(ctx))
+	authGroup.GET("/auth/oauth/users", authmw.RequireAdmin(opts.AuthDisabled), r.handleOAuthUsersProxy(ctx))
 
 	authGroup.POST("/users", sessionOnly, authmw.RequireAdmin(opts.AuthDisabled), r.handleCreateUser)
 	authGroup.GET("/users", authmw.RequireAdmin(opts.AuthDisabled), r.handleGetUsers)
@@ -246,6 +257,9 @@ func baseConfig(opts httpinternal.RouterOptions) gin.H {
 		"httpRemoteUserEnabled":    opts.HTTPRemoteUser.Enabled,
 		"loginUrl":                 opts.LoginURL,
 		"logoutUrl":                opts.LogoutURL,
+		"oauthEnabled":             opts.OAuthEnabled,
+		"oauthUrl":                 opts.OAuthURL,
+		"oauthClientId":            opts.OAuthClientID,
 		"userManagementUrl":        opts.UserManagementURL,
 		"defaultLanguage":          opts.DefaultLanguage,
 	}
@@ -393,6 +407,7 @@ func (r *Routes) handleLogout(rctx httpinternal.RouterContext) gin.HandlerFunc {
 			respondWithAuthStatusError(c, http.StatusBadRequest, ErrCodeAuthCsrfFailed, "Failed to clear CSRF cookie", "failed to clear csrf cookie")
 			return
 		}
+		c.SetCookie(oauthAccessCookieName, "", -1, "/", "", !rctx.Opts.AllowInsecure, true)
 		c.JSON(http.StatusOK, gin.H{"message": "Logout successful"})
 	}
 }

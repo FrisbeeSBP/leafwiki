@@ -7,6 +7,7 @@ type UserInfo = {
   username: string
   email: string
   role: 'admin' | 'editor' | 'viewer'
+  avatarUrl?: string
   totpEnabled: boolean
 }
 

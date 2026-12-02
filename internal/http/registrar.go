@@ -10,6 +10,7 @@ import (
 	coreauth "github.com/perber/wiki/internal/core/auth"
 	authmiddleware "github.com/perber/wiki/internal/http/middleware/auth"
 	"github.com/perber/wiki/internal/http/middleware/security"
+	"github.com/perber/wiki/internal/publicaccess"
 )
 
 // RouterContext holds the shared HTTP infrastructure passed to each RouteRegistrar.
@@ -151,9 +152,15 @@ func (ctx RouterContext) APIAuthGroup(authService *coreauth.AuthService) *gin.Ro
 // reads.
 func (ctx RouterContext) APIReadGroup(authService *coreauth.AuthService) *gin.RouterGroup {
 	g := ctx.Base.Group("/api")
+	readGate := ctx.Opts.PublicAccess
+	if ctx.Opts.OAuthEnabled {
+		// Per-article public visibility mode: allow anonymous requests into read
+		// handlers, where every handler filters strictly via access.CanRead.
+		readGate = publicaccess.Fixed(true)
+	}
 	g.Use(
 		authmiddleware.InjectPublicEditor(ctx.Opts.AuthDisabled),
-		authmiddleware.RequireAuthOrPublicRead(authService, ctx.AuthCookies, ctx.Opts.AuthDisabled, ctx.Opts.PublicAccess),
+		authmiddleware.RequireAuthOrPublicRead(authService, ctx.AuthCookies, ctx.Opts.AuthDisabled, readGate),
 		security.CSRFMiddleware(ctx.CSRFCookie),
 	)
 	return g

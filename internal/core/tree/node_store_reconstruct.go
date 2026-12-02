@@ -224,6 +224,8 @@ func (f *NodeStore) reconstructTreeRecursive(ctx context.Context, currentPath st
 			var sectionMdFile *markdown.MarkdownFile
 			needsWriteback := false
 			sectionPinned := false
+			var sectionIcon, sectionColor, sectionVisibility string
+			var sectionAllowedUsers, sectionAllowedEditors []string
 			if fileExists(indexPath) {
 				mdFile, err := markdown.LoadMarkdownFile(indexPath)
 				if err != nil {
@@ -248,19 +250,29 @@ func (f *NodeStore) reconstructTreeRecursive(ctx context.Context, currentPath st
 						needsWriteback = true
 					}
 					sectionPinned = fm.LeafWikiPinned
+					sectionIcon = fm.LeafWikiIcon
+					sectionColor = fm.LeafWikiColor
+					sectionVisibility = fm.LeafWikiVisibility
+					sectionAllowedUsers = fm.LeafWikiAllowedUsers
+					sectionAllowedEditors = fm.LeafWikiAllowedEditors
 				}
 			}
 
 			child := &PageNode{
-				ID:       id,
-				Slug:     name,
-				Title:    title,
-				Parent:   parent,
-				Position: len(parent.Children),
-				Children: []*PageNode{},
-				Kind:     NodeKindSection,
-				Metadata: metadata,
-				Pinned:   sectionPinned,
+				ID:             id,
+				Slug:           name,
+				Title:          title,
+				Parent:         parent,
+				Position:       len(parent.Children),
+				Children:       []*PageNode{},
+				Kind:           NodeKindSection,
+				Metadata:       metadata,
+				Pinned:         sectionPinned,
+				Icon:           sectionIcon,
+				Color:          sectionColor,
+				Visibility:     sectionVisibility,
+				AllowedUsers:   sectionAllowedUsers,
+				AllowedEditors: sectionAllowedEditors,
 			}
 			if err := ensureUniqueReconstructedSlug(seenSlugs, child.Slug, filepath.Join(currentPath, name)); err != nil {
 				return err
@@ -332,15 +344,20 @@ func (f *NodeStore) reconstructTreeRecursive(ctx context.Context, currentPath st
 		needsWriteback := fm.LeafWikiID == "" || fm.LeafWikiUpdatedAt == "" || fm.LeafWikiCreatedAt == ""
 
 		child := &PageNode{
-			ID:       id,
-			Slug:     baseFilename,
-			Title:    title,
-			Parent:   parent,
-			Position: len(parent.Children),
-			Children: nil,
-			Kind:     NodeKindPage,
-			Metadata: metadata,
-			Pinned:   fm.LeafWikiPinned,
+			ID:             id,
+			Slug:           baseFilename,
+			Title:          title,
+			Parent:         parent,
+			Position:       len(parent.Children),
+			Children:       nil,
+			Kind:           NodeKindPage,
+			Metadata:       metadata,
+			Pinned:         fm.LeafWikiPinned,
+			Icon:           fm.LeafWikiIcon,
+			Color:          fm.LeafWikiColor,
+			Visibility:     fm.LeafWikiVisibility,
+			AllowedUsers:   fm.LeafWikiAllowedUsers,
+			AllowedEditors: fm.LeafWikiAllowedEditors,
 		}
 		if err := ensureUniqueReconstructedSlug(seenSlugs, child.Slug, filePath); err != nil {
 			return err

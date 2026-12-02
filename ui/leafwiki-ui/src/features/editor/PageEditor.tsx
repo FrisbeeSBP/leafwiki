@@ -1,4 +1,5 @@
 import Page404 from '@/components/Page404'
+import { Skeleton } from '@/components/ui/skeleton'
 import { mapApiError, asApiLocalizedError } from '@/lib/api/errors'
 import { createNavigationVisitState } from '@/lib/navigationVisit'
 import { buildBrowserEditUrl } from '@/lib/routePath'
@@ -10,7 +11,8 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
-import MarkdownEditor, { MarkdownEditorRef } from './MarkdownEditor'
+import type { MarkdownEditorRef } from './MarkdownEditor'
+import VisualWikiEditor from './VisualWikiEditor'
 import { PageFrontmatterPanel } from './PageFrontmatterPanel'
 import { usePageEditorStore } from './pageEditorStore'
 import { isDirtyState } from './pageEditorStore'
@@ -207,8 +209,16 @@ export default function PageEditor() {
 
   return (
     <>
-      <div className="page-editor">
-        {initialPage && (
+      <div className="page-editor flex h-full min-h-0 flex-col">
+        {!initialPage ? (
+          <div className="space-y-4 p-4">
+            <Skeleton className="h-10 w-full rounded-lg" />
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="h-4 w-4/5" />
+          </div>
+        ) : (
           <>
             <PageFrontmatterPanel
               tags={tags}
@@ -218,7 +228,7 @@ export default function PageEditor() {
               onTagsChange={setTags}
               onFieldsChange={setFrontmatterFields}
             />
-            <MarkdownEditor
+            <VisualWikiEditor
               ref={editorRef}
               pageId={initialPage.id}
               initialValue={initialPage.content || ''}

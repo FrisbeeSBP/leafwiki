@@ -149,11 +149,11 @@ export default function BrokenLinks() {
         <div className="mb-2 flex items-center justify-between">
           <h2 className="settings__section-title text-sm">{t('heading')}</h2>
 
-          <span className="text-muted text-xs">{t('sortLabel')}</span>
+          <span className="text-muted-foreground text-xs">{t('sortLabel')}</span>
         </div>
 
         {loading ? (
-          <div className="border-border text-muted flex items-center justify-center rounded-lg border py-16 text-sm">
+          <div className="border-border text-muted-foreground flex items-center justify-center rounded-lg border py-16 text-sm">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             {t('loading')}
           </div>
@@ -184,10 +184,10 @@ function Stat({
 }) {
   return (
     <div className="border-border bg-background rounded-lg border px-4 py-3.5">
-      <div className="text-muted mb-1 text-xs">{label}</div>
+      <div className="text-muted-foreground mb-1 text-xs">{label}</div>
 
       {loading ? (
-        <Loader2 className="text-muted h-5 w-5 animate-spin" />
+        <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
       ) : (
         <div
           className={`text-2xl font-semibold ${
@@ -231,7 +231,7 @@ function BrokenLinkGroupCard({ group }: { group: BrokenLinkGroup }) {
             key={`${group.to_path}:${reference.from_page_id}`}
             className="border-border/50 flex items-center gap-3 border-b px-1 py-2.5 last:border-0"
           >
-            <div className="bg-surface text-muted grid h-7 w-7 shrink-0 place-items-center rounded-md">
+            <div className="bg-surface text-muted-foreground grid h-7 w-7 shrink-0 place-items-center rounded-md">
               <Link2Off className="h-3.5 w-3.5" />
             </div>
 
@@ -244,7 +244,7 @@ function BrokenLinkGroupCard({ group }: { group: BrokenLinkGroup }) {
                 {reference.from_title}
               </Link>
 
-              <div className="text-muted mt-0.5 text-[11px]">
+              <div className="text-muted-foreground mt-0.5 text-[11px]">
                 {t('linksTo')} {displayMissingPage(group.to_path)}
               </div>
             </div>
@@ -264,7 +264,7 @@ function EmptyState() {
 
       <h2 className="mb-1 text-base font-semibold">{t('empty.title')}</h2>
 
-      <p className="text-muted text-sm">{t('empty.description')}</p>
+      <p className="text-muted-foreground text-sm">{t('empty.description')}</p>
     </div>
   )
 }

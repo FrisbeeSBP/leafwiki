@@ -64,7 +64,7 @@ export function DeleteApiKeyDialog({
         },
       ]}
     >
-      <p className="text-muted text-sm">
+      <p className="text-muted-foreground text-sm">
         <Trans
           i18nKey="delete.body"
           ns="apikeys"

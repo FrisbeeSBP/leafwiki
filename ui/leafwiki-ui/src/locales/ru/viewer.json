@@ -1,0 +1,267 @@
+{
+  "layout": {
+    "toggleSidebar": "Переключить боковую панель",
+    "resizeSidebar": "Изменить ширину боковой панели",
+    "closeSidebar": "Закрыть боковую панель"
+  },
+  "breadcrumbs": {
+    "navAriaLabel": "Навигационная цепочка"
+  },
+  "section": {
+    "overviewTitle": "Обзор «{{title}}»",
+    "overviewDescriptionBase": "Эта страница является обзором раздела по умолчанию и отображает список его страниц и подразделов.",
+    "overviewDescriptionEditorHint": "Отредактировав эту страницу, вы можете задать собственную стартовую страницу для раздела.",
+    "overviewDescriptionReadOnly": "Эта страница является автоматически созданным обзором раздела.",
+    "emptyTitle": "Этот раздел пуст.",
+    "emptyDescriptionEditor": "Раздел «{{title}}» пока не содержит страниц или подразделов. Начните с добавления новой страницы или создания нового раздела.",
+    "emptyDescriptionReadOnly": "Раздел «{{title}}» пока не содержит страниц или подразделов.",
+    "addPage": "Добавить страницу",
+    "addSection": "Добавить раздел",
+    "subpagesAriaLabel": "Подстраницы раздела «{{title}}»",
+    "sectionSuffix": "(Раздел)",
+    "updatedByLabel": "Обновлено: {{editor}} · {{time}}",
+    "updatedLabel": "Обновлено: {{time}}",
+    "subpageCount_one": "{{count}} подстраница",
+    "subpageCount_other": "{{count}} подстраниц"
+  },
+  "markdownPreview": {
+    "renderError": "Эта страница содержит Markdown, который не удалось безопасно отобразить.",
+    "brokenLinkTooltip": "Эта страница ещё не существует."
+  },
+  "mermaid": {
+    "renderError": "Не удалось отобразить диаграмму Mermaid.",
+    "chunkLoadError": "Не удалось загрузить эту диаграмму, так как доступна новая версия LeafWiki. Перезагрузите страницу, чтобы исправить проблему.",
+    "noSvgOutput": "В выводе Mermaid отсутствует элемент SVG"
+  },
+  "headline": {
+    "linkToSection": "Ссылка на раздел"
+  },
+  "backlinks": {
+    "errorPrefix": "Ошибка: {{error}}",
+    "pageIdRequired": "Требуется ID страницы",
+    "fetchFailedFallback": "Не удалось получить статус ссылок",
+    "referencedBy": "Ссылаются страницы",
+    "loading": "Загрузка…",
+    "noReferences": "Ни одна страница не ссылается на эту страницу.",
+    "brokenLinks": "Битые ссылки",
+    "noBrokenLinks": "Битых ссылок нет.",
+    "brokenOutgoingsTitle": "Эта страница ссылается на несуществующие цели",
+    "brokenIncomingTitle": "Страницы, ссылающиеся на старый путь"
+  },
+  "pinned": {
+    "sectionTitle": "Закреплённые",
+    "pagesSectionTitle": "Страницы",
+    "pinPage": "Закрепить",
+    "unpinPage": "Открепить",
+    "pinSuccess": "Страница закреплена",
+    "unpinSuccess": "Страница откреплена",
+    "pinError": "Не удалось обновить статус закрепления",
+    "togglePinnedSection": "Переключить раздел закреплённых страниц",
+    "togglePagesSection": "Переключить раздел страниц",
+    "unpinPageAriaLabel": "Открепить страницу"
+  },
+  "favorites": {
+    "sectionTitle": "Избранное",
+    "addFavorite": "Добавить в избранное",
+    "removeFavorite": "Удалить из избранного",
+    "addSuccess": "Добавлено в избранное",
+    "removeSuccess": "Удалено из избранного",
+    "favoriteError": "Не удалось обновить избранное",
+    "toggleFavoritesSection": "Переключить раздел избранного"
+  },
+  "toc": {
+    "title": "Содержание",
+    "onThisPage": "На этой странице",
+    "highlights": "Выделения",
+    "downloads": "Прикреплённые файлы",
+    "collapse": "Свернуть содержание",
+    "expand": "Развернуть содержание"
+  },
+  "toolbar": {
+    "moreActions": "Другие действия",
+    "expandAll": "Развернуть всё",
+    "collapseAll": "Свернуть всё",
+    "sortPages": "Сортировать страницы",
+    "refresh": "Обновить проводник",
+    "refreshSuccess": "Проводник обновлён",
+    "refreshError": "Ошибка обновления",
+    "refreshAlreadyRunning": "Обновление уже выполняется",
+    "refreshPullFailed": "Не удалось получить удалённые изменения",
+    "syncJobLostFallback": "Задача синхронизации потеряна — возможно, сервер был перезапущен"
+  },
+  "pageToolbar": {
+    "itemPage": "Страница",
+    "itemSection": "Раздел",
+    "editButton": "Редактировать ({{item}})",
+    "shareButton": "Поделиться ({{item}})",
+    "printButton": "Печать ({{item}})",
+    "copyButton": "Копировать ({{item}})",
+    "deleteButton": "Удалить ({{item}})",
+    "historyButton": "История ({{item}})"
+  },
+  "treeActions": {
+    "loading": "Загрузка...",
+    "loadErrorPrefix": "Ошибка: {{error}}",
+    "createNewPageTooltip": "Создать новую страницу",
+    "createNewSectionTooltip": "Создать новый раздел",
+    "untitledPage": "Страница без названия",
+    "convertedToast": "Страница успешно преобразована",
+    "conflictRetryMessage": "Эта страница была изменена другим пользователем. Попробуйте ещё раз.",
+    "convertErrorFallback": "Не удалось преобразовать страницу",
+    "renameEditingWarning": "Этот объект ({{item}}) сейчас редактируется. Используйте панель заголовка в редакторе для переименования.",
+    "renamedToast": "Переименовано: {{item}}",
+    "renameErrorFallback": "Не удалось переименовать страницу",
+    "deleteEditingWarning": "Этот объект ({{item}}) сейчас редактируется. Закройте редактор перед удалением.",
+    "menuAddPage": "Добавить страницу",
+    "menuAddSection": "Добавить раздел",
+    "menuEdit": "Редактировать ({{item}})",
+    "menuRename": "Переименовать ({{item}})",
+    "menuCopyPage": "Копировать страницу",
+    "menuSortChildren": "Сортировать дочерние ({{item}})",
+    "menuMove": "Переместить ({{item}})",
+    "menuConvertToPage": "Преобразовать в страницу",
+    "menuConvertToSection": "Преобразовать в раздел",
+    "menuDelete": "Удалить ({{item}})",
+    "emptySectionToast": "«{{title}}» теперь пустой раздел",
+    "convertBackAction": "Преобразовать обратно в страницу",
+    "convertedBackToast": "«{{title}}» снова стала страницей",
+    "convertBackErrorFallback": "Не удалось преобразовать раздел обратно в страницу",
+    "reorderErrorFallback": "Не удалось изменить порядок страниц",
+    "moveErrorFallback": "Не удалось переместить страницу"
+  },
+  "codeBlock": {
+    "copyErrorToast": "Не удалось скопировать код",
+    "copiedToast": "Код скопирован",
+    "copyTooltip": "Копировать код",
+    "copiedTooltip": "Скопировано",
+    "copyAriaLabel": "Копировать код",
+    "copiedAriaLabel": "Код скопирован"
+  },
+  "designToggle": {
+    "switchToLight": "Переключить на светлую тему",
+    "switchToDark": "Переключить на тёмную тему"
+  },
+  "imagePreview": {
+    "openInNewTab": "Открыть в новой вкладке"
+  },
+  "pdfEmbed": {
+    "defaultTitle": "PDF"
+  },
+  "pageSwitcher": {
+    "trigger": "Перейти к странице",
+    "triggerWithHotkey": "Перейти к странице ({{hotkey}})",
+    "dialogTitle": "Перейти к странице",
+    "dialogDescription": "Поиск существующих страниц по заголовку, пути или навигационной цепочке.",
+    "searchPlaceholder": "Введите название страницы…",
+    "searchAriaLabel": "Поиск страниц",
+    "noMatch": "Подходящих страниц не найдено.",
+    "matchingPagesAriaLabel": "Подходящие страницы"
+  },
+  "metadata": {
+    "propertiesToggle": "Свойства ({{count}})"
+  },
+  "shortcutsHelp": {
+    "menuItem": "Горячие клавиши",
+    "title": "Доступные горячие клавиши",
+    "description": "Краткий обзор сочетаний клавиш для текущего режима страницы.",
+    "currentMode": "Текущий режим страницы: {{mode}}",
+    "dialogHint": "Сочетания для диалогов также действуют, пока это окно открыто.",
+    "closeButton": "Закрыть",
+    "categories": {
+      "navigation": "Навигация",
+      "editing": "Редактирование",
+      "viewing": "Просмотр",
+      "dialogs": "Диалоги"
+    },
+    "modes": {
+      "view": "просмотр",
+      "edit": "редактирование",
+      "history": "история",
+      "settings": "настройки",
+      "dialog": "диалог"
+    },
+    "items": {
+      "goToPage": {
+        "action": "Перейти к странице"
+      },
+      "openShortcutsHelp": {
+        "action": "Открыть горячие клавиши"
+      },
+      "editPage": {
+        "action": "Редактировать страницу"
+      },
+      "sharePage": {
+        "action": "Поделиться страницей"
+      },
+      "printPage": {
+        "action": "Распечатать страницу"
+      },
+      "copyPage": {
+        "action": "Копировать страницу"
+      },
+      "deletePage": {
+        "action": "Удалить страницу"
+      },
+      "pageHistory": {
+        "action": "История страницы"
+      },
+      "toggleToc": {
+        "action": "Переключить содержание"
+      },
+      "openExplorer": {
+        "action": "Открыть проводник"
+      },
+      "openSearch": {
+        "action": "Открыть поиск"
+      },
+      "savePage": {
+        "action": "Сохранить страницу"
+      },
+      "closeEditor": {
+        "action": "Закрыть редактор"
+      },
+      "formatBold": {
+        "action": "Жирный шрифт"
+      },
+      "formatItalic": {
+        "action": "Курсив"
+      },
+      "insertHeadingOne": {
+        "action": "Вставить заголовок 1"
+      },
+      "insertHeadingTwo": {
+        "action": "Вставить заголовок 2"
+      },
+      "insertHeadingThree": {
+        "action": "Вставить заголовок 3"
+      },
+      "formatInlineCode": {
+        "action": "Встроенный код"
+      },
+      "insertLink": {
+        "action": "Вставить ссылку"
+      },
+      "backToPage": {
+        "action": "Назад к странице"
+      },
+      "exitSettings": {
+        "action": "Выйти из настроек"
+      },
+      "closeDialog": {
+        "action": "Закрыть диалог"
+      },
+      "confirmDialog": {
+        "action": "Основное действие диалога"
+      },
+      "confirmRename": {
+        "action": "Подтвердить переименование"
+      },
+      "cancelRename": {
+        "action": "Отменить переименование"
+      },
+      "closeSearchSyntaxHelp": {
+        "action": "Закрыть справку по синтаксису поиска"
+      }
+    }
+  }
+}

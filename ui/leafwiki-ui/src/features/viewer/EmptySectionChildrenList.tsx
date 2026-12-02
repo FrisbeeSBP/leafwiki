@@ -60,7 +60,7 @@ export default function EmptySectionChildrenList({
           <h2 className="child-list__section-title mb-1">
             {t('section.overviewTitle', { title: page.title })}
           </h2>
-          <p className="text-muted mb-4 text-sm">
+          <p className="text-muted-foreground mb-4 text-sm">
             {isReadOnly ? (
               t('section.overviewDescriptionReadOnly')
             ) : (
@@ -93,7 +93,7 @@ export default function EmptySectionChildrenList({
                     ` ${t('section.sectionSuffix')}`}
                   <br />
                   {/* Last edited info */}
-                  <span className="text-muted text-sm">
+                  <span className="text-muted-foreground text-sm">
                     {' '}
                     {editorName
                       ? t('section.updatedByLabel', {
@@ -135,7 +135,7 @@ export default function EmptySectionChildrenList({
             <h2 className="child-list__section-title mb-1 grow">
               {t('section.emptyTitle')}
             </h2>
-            <p className="text-muted text-sm">
+            <p className="text-muted-foreground text-sm">
               {isReadOnly
                 ? t('section.emptyDescriptionReadOnly', { title: page.title })
                 : t('section.emptyDescriptionEditor', { title: page.title })}

@@ -29,13 +29,18 @@ const (
 // It has an ID, a parent, a path, and children
 // The ID is a unique identifier for the entry
 type PageNode struct {
-	ID       string      `json:"id"`       // Unique identifier for the entry
-	Title    string      `json:"title"`    // Title is the name of the entry
-	Slug     string      `json:"slug"`     // Slug is the path of the entry
-	Children []*PageNode `json:"children"` // Children are the children of the entry
-	Position int         `json:"position"` // Position is the position of the entry
-	Parent   *PageNode   `json:"-"`
-	Pinned   bool        `json:"pinned,omitempty"` // Pinned marks this node as pinned in the sidebar
+	ID             string      `json:"id"`       // Unique identifier for the entry
+	Title          string      `json:"title"`    // Title is the name of the entry
+	Slug           string      `json:"slug"`     // Slug is the path of the entry
+	Children       []*PageNode `json:"children"` // Children are the children of the entry
+	Position       int         `json:"position"` // Position is the position of the entry
+	Parent         *PageNode   `json:"-"`
+	Pinned         bool        `json:"pinned,omitempty"`         // Pinned marks this node as pinned in the sidebar
+	Icon           string      `json:"icon,omitempty"`           // Optional Phosphor icon name
+	Color          string      `json:"color,omitempty"`          // Optional accent color token/hex
+	Visibility     string      `json:"visibility,omitempty"`     // "inherit" (default), "public", or "private"
+	AllowedUsers   []string    `json:"allowedUsers,omitempty"`   // Frisbee user IDs granted read access
+	AllowedEditors []string    `json:"allowedEditors,omitempty"` // Frisbee user IDs granted edit (and read) access
 
 	Kind     NodeKind     `json:"kind"`     // Kind is the kind of the node (page or folder)
 	Metadata PageMetadata `json:"metadata"` // Metadata holds metadata about the page
@@ -126,6 +131,22 @@ func (p *PageNode) writeHashPayload(w io.Writer, includeMetadata bool) {
 		writeString(w, "true")
 	} else {
 		writeString(w, "false")
+	}
+	writeString(w, "icon")
+	writeString(w, p.Icon)
+	writeString(w, "color")
+	writeString(w, p.Color)
+	writeString(w, "visibility")
+	writeString(w, p.Visibility)
+	writeString(w, "allowedUsers")
+	writeInt64(w, int64(len(p.AllowedUsers)))
+	for _, u := range p.AllowedUsers {
+		writeString(w, u)
+	}
+	writeString(w, "allowedEditors")
+	writeInt64(w, int64(len(p.AllowedEditors)))
+	for _, e := range p.AllowedEditors {
+		writeString(w, e)
 	}
 
 	if includeMetadata {
