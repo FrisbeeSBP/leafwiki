@@ -73,3 +73,25 @@ func TestRevisionResponse_Marshal_AuthorWireShape(t *testing.T) {
 		})
 	}
 }
+
+func TestRevisionResponse_Marshal_Metadata(t *testing.T) {
+	resp := toRevisionResponse(&revision.Revision{
+		ID: "r1", PageID: "p1",
+		Tags:       []string{"release"},
+		Properties: map[string]string{"version": "2"},
+	}, nil)
+	data, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatalf("Unmarshal %s: %v", data, err)
+	}
+	if got := string(fields["tags"]); got != `["release"]` {
+		t.Errorf("tags = %s, want [release]", got)
+	}
+	if got := string(fields["properties"]); got != `{"version":"2"}` {
+		t.Errorf("properties = %s, want version=2", got)
+	}
+}

@@ -1,11 +1,13 @@
 package revision
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -91,6 +93,118 @@ func TestRecordContentUpdateHappyPathAndNoop(t *testing.T) {
 	}
 	if rev2.ID != rev.ID {
 		t.Fatalf("expected same revision on noop, got %q vs %q", rev2.ID, rev.ID)
+	}
+}
+
+func TestRecordContentUpdate_MetadataChangesCreateRevision(t *testing.T) {
+	service, treeService, _ := newRevisionTestService(t)
+	pageID := createRevisionTestPage(t, treeService, "Page", "page", "body")
+
+	body := "body"
+	update := func(tags []string, properties map[string]string) {
+		t.Helper()
+		if err := treeService.UpdateNode(tree.UpdateNodeInput{
+			UserID:          "tester",
+			ID:              pageID,
+			Title:           "Page",
+			Slug:            "page",
+			Content:         &body,
+			ExpectedVersion: tree.VersionUnchecked,
+			Tags:            tags,
+			Properties:      properties,
+		}); err != nil {
+			t.Fatalf("UpdateNode metadata: %v", err)
+		}
+	}
+	assertMetadata := func(rev *Revision, wantTags []string, wantProperties map[string]string) {
+		t.Helper()
+		raw, err := json.Marshal(rev)
+		if err != nil {
+			t.Fatalf("Marshal revision: %v", err)
+		}
+		var got struct {
+			Tags       []string          `json:"tags"`
+			Properties map[string]string `json:"properties"`
+		}
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatalf("Unmarshal revision metadata: %v", err)
+		}
+		if !reflect.DeepEqual(got.Tags, wantTags) {
+			t.Errorf("revision tags = %#v, want %#v", got.Tags, wantTags)
+		}
+		if !reflect.DeepEqual(got.Properties, wantProperties) {
+			t.Errorf("revision properties = %#v, want %#v", got.Properties, wantProperties)
+		}
+	}
+
+	update([]string{"go"}, map[string]string{"version": "1"})
+	first, created, err := service.RecordContentUpdate(pageID, "tester", "first")
+	if err != nil || !created {
+		t.Fatalf("RecordContentUpdate(first): created=%v err=%v", created, err)
+	}
+	assertMetadata(first, []string{"go"}, map[string]string{"version": "1"})
+
+	if _, created, err := service.RecordContentUpdate(pageID, "tester", "same"); err != nil || created {
+		t.Fatalf("RecordContentUpdate(unchanged): created=%v err=%v, want no revision", created, err)
+	}
+
+	update([]string{"go", "wiki"}, map[string]string{"version": "1"})
+	tagRevision, created, err := service.RecordContentUpdate(pageID, "tester", "tags")
+	if err != nil || !created {
+		t.Fatalf("RecordContentUpdate(tags): created=%v err=%v", created, err)
+	}
+	assertMetadata(tagRevision, []string{"go", "wiki"}, map[string]string{"version": "1"})
+
+	update([]string{"go", "wiki"}, map[string]string{"version": "2"})
+	propertyRevision, created, err := service.RecordContentUpdate(pageID, "tester", "property")
+	if err != nil || !created {
+		t.Fatalf("RecordContentUpdate(property): created=%v err=%v", created, err)
+	}
+	assertMetadata(propertyRevision, []string{"go", "wiki"}, map[string]string{"version": "2"})
+}
+
+func TestRecordContentUpdate_LegacyMetadataDoesNotCreateDuplicate(t *testing.T) {
+	service, treeService, _ := newRevisionTestService(t)
+	pageID := createRevisionTestPage(t, treeService, "Page", "page", "body")
+
+	body := "body"
+	if err := treeService.UpdateNode(tree.UpdateNodeInput{
+		UserID: "tester", ID: pageID, Title: "Page", Slug: "page", Content: &body,
+		ExpectedVersion: tree.VersionUnchecked, Tags: []string{"legacy"},
+		Properties: map[string]string{"version": "1"},
+	}); err != nil {
+		t.Fatalf("UpdateNode(metadata): %v", err)
+	}
+	rev, created, err := service.RecordContentUpdate(pageID, "tester", "initial")
+	if err != nil || !created {
+		t.Fatalf("RecordContentUpdate(initial): created=%v err=%v", created, err)
+	}
+
+	revisionPath := service.store.revisionFilePath(pageID, rev.ID, rev.CreatedAt)
+	rawRevision, err := os.ReadFile(revisionPath)
+	if err != nil {
+		t.Fatalf("ReadFile(revision): %v", err)
+	}
+	var revisionJSON map[string]json.RawMessage
+	if err := json.Unmarshal(rawRevision, &revisionJSON); err != nil {
+		t.Fatalf("Unmarshal revision: %v", err)
+	}
+	delete(revisionJSON, "tags")
+	delete(revisionJSON, "properties")
+	rawRevision, err = json.Marshal(revisionJSON)
+	if err != nil {
+		t.Fatalf("Marshal legacy revision: %v", err)
+	}
+	if err := os.WriteFile(revisionPath, rawRevision, 0o644); err != nil {
+		t.Fatalf("WriteFile(legacy revision): %v", err)
+	}
+
+	latest, created, err := service.RecordContentUpdate(pageID, "tester", "unchanged")
+	if err != nil {
+		t.Fatalf("RecordContentUpdate(unchanged): %v", err)
+	}
+	if created || latest.ID != rev.ID {
+		t.Fatalf("unchanged legacy snapshot created a revision: created=%v latest=%q want %q", created, latest.ID, rev.ID)
 	}
 }
 
@@ -812,6 +926,90 @@ func TestRestoreRevision_RestoresHistoricalCustomFrontmatterAndKeepsManagedField
 	}
 	if body != "Body" {
 		t.Fatalf("expected restored body from revision, got %q", body)
+	}
+}
+
+func TestRestoreRevision_RestoresTagsAndProperties(t *testing.T) {
+	service, treeService, _ := newRevisionTestService(t)
+	pageID := createRevisionTestPage(t, treeService, "Page", "page", "original body")
+
+	originalBody := "original body"
+	if err := treeService.UpdateNode(tree.UpdateNodeInput{
+		UserID:          "tester",
+		ID:              pageID,
+		Title:           "Page",
+		Slug:            "page",
+		Content:         &originalBody,
+		ExpectedVersion: tree.VersionUnchecked,
+		Tags:            []string{"original"},
+		Properties:      map[string]string{"version": "1"},
+	}); err != nil {
+		t.Fatalf("UpdateNode(original metadata): %v", err)
+	}
+	rev, created, err := service.RecordContentUpdate(pageID, "tester", "original")
+	if err != nil || !created {
+		t.Fatalf("RecordContentUpdate: created=%v err=%v", created, err)
+	}
+
+	// Exercise the explicit metadata snapshot independently of ExtraFrontmatter,
+	// which older revisions also use to restore custom frontmatter.
+	revisionPath := service.store.revisionFilePath(pageID, rev.ID, rev.CreatedAt)
+	rawRevision, err := os.ReadFile(revisionPath)
+	if err != nil {
+		t.Fatalf("ReadFile(revision): %v", err)
+	}
+	var revisionJSON map[string]json.RawMessage
+	if err := json.Unmarshal(rawRevision, &revisionJSON); err != nil {
+		t.Fatalf("Unmarshal revision: %v", err)
+	}
+	revisionJSON["tags"] = json.RawMessage(`["original"]`)
+	revisionJSON["properties"] = json.RawMessage(`{"version":"1"}`)
+	revisionJSON["extra_frontmatter"] = json.RawMessage("null")
+	revisionJSON["extra_frontmatter_hash"] = json.RawMessage(`""`)
+	rawRevision, err = json.Marshal(revisionJSON)
+	if err != nil {
+		t.Fatalf("Marshal revision fixture: %v", err)
+	}
+	if err := os.WriteFile(revisionPath, rawRevision, 0o644); err != nil {
+		t.Fatalf("WriteFile(revision): %v", err)
+	}
+
+	currentBody := "current body"
+	if err := treeService.UpdateNode(tree.UpdateNodeInput{
+		UserID:          "tester",
+		ID:              pageID,
+		Title:           "Page",
+		Slug:            "page",
+		Content:         &currentBody,
+		ExpectedVersion: tree.VersionUnchecked,
+		Tags:            []string{"current"},
+		Properties:      map[string]string{"version": "2"},
+	}); err != nil {
+		t.Fatalf("UpdateNode(current metadata): %v", err)
+	}
+
+	if err := service.RestoreRevision(pageID, rev.ID, "restorer"); err != nil {
+		t.Fatalf("RestoreRevision: %v", err)
+	}
+	raw, err := treeService.ReadPageRaw(pageID)
+	if err != nil {
+		t.Fatalf("ReadPageRaw: %v", err)
+	}
+	fm, body, has, err := markdown.ParseFrontmatter(raw)
+	if err != nil {
+		t.Fatalf("ParseFrontmatter: %v", err)
+	}
+	if !has {
+		t.Fatal("expected frontmatter after restore")
+	}
+	if got, ok := fm.ExtraFields["tags"].([]interface{}); !ok || !reflect.DeepEqual(got, []interface{}{"original"}) {
+		t.Errorf("restored tags = %#v, want [original]", fm.ExtraFields["tags"])
+	}
+	if got := fm.ExtraFields["version"]; got != "1" {
+		t.Errorf("restored version = %#v, want %q", got, "1")
+	}
+	if body != originalBody {
+		t.Errorf("restored body = %q, want %q", body, originalBody)
 	}
 }
 

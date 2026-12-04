@@ -3146,6 +3146,83 @@ func TestUpdatePageUseCase_TitleOnlyCreatesStructureRevision(t *testing.T) {
 	}
 }
 
+func TestUpdatePageUseCase_MetadataOnlyCreatesContentRevision(t *testing.T) {
+	deps := newTestDeps(t)
+	createUC := pages.NewCreatePageUseCase(deps.tree, deps.slug, deps.orchestrator(), slog.Default(), nil)
+	updateUC := pages.NewUpdatePageUseCase(deps.tree, deps.slug, deps.orchestrator(), slog.Default(), nil)
+
+	page, err := createUC.Execute(context.Background(), pages.CreatePageInput{
+		UserID: "system", Title: "Page", Slug: "page", Kind: pageKind(),
+	})
+	if err != nil {
+		t.Fatalf("CreatePage: %v", err)
+	}
+	before, err := deps.revision.GetLatestRevision(page.Page.ID)
+	if err != nil || before == nil {
+		t.Fatalf("GetLatestRevision(before): revision=%#v err=%v", before, err)
+	}
+
+	if _, err := updateUC.Execute(context.Background(), pages.UpdatePageInput{
+		UserID: "system", ID: page.Page.ID, Version: page.Page.Version(),
+		Title: page.Page.Title, Slug: page.Page.Slug, Tags: []string{"published"},
+		Properties: map[string]string{"version": "1"},
+	}); err != nil {
+		t.Fatalf("UpdatePage(metadata only): %v", err)
+	}
+
+	after, err := deps.revision.GetLatestRevision(page.Page.ID)
+	if err != nil {
+		t.Fatalf("GetLatestRevision(after): %v", err)
+	}
+	if after == nil || after.ID == before.ID || after.Type != revision.RevisionTypeContentUpdate {
+		t.Fatalf("latest revision = %#v, want new content revision after metadata update", after)
+	}
+	if !reflect.DeepEqual(after.Tags, []string{"published"}) {
+		t.Errorf("revision tags = %#v, want [published]", after.Tags)
+	}
+	if !reflect.DeepEqual(after.Properties, map[string]string{"version": "1"}) {
+		t.Errorf("revision properties = %#v, want version=1", after.Properties)
+	}
+}
+
+func TestUpdatePageUseCase_MetadataAndSlugChangeCreatesOnePageRevision(t *testing.T) {
+	deps := newTestDeps(t)
+	createUC := pages.NewCreatePageUseCase(deps.tree, deps.slug, deps.orchestrator(), slog.Default(), nil)
+	updateUC := pages.NewUpdatePageUseCase(deps.tree, deps.slug, deps.orchestrator(), slog.Default(), nil)
+
+	page, err := createUC.Execute(context.Background(), pages.CreatePageInput{
+		UserID: "system", Title: "Original", Slug: "original", Kind: pageKind(),
+	})
+	if err != nil {
+		t.Fatalf("CreatePage: %v", err)
+	}
+	if _, err := updateUC.Execute(context.Background(), pages.UpdatePageInput{
+		UserID: "system", ID: page.Page.ID, Version: page.Page.Version(),
+		Title: "Renamed", Slug: "renamed", Tags: []string{"published"},
+		Properties: map[string]string{"version": "1"},
+	}); err != nil {
+		t.Fatalf("UpdatePage(slug and metadata): %v", err)
+	}
+
+	revisions, err := deps.revision.ListRevisions(page.Page.ID)
+	if err != nil {
+		t.Fatalf("ListRevisions: %v", err)
+	}
+	if len(revisions) != 2 {
+		t.Fatalf("revision count = %d, want initial revision plus one update revision", len(revisions))
+	}
+	latest, err := deps.revision.GetLatestRevision(page.Page.ID)
+	if err != nil {
+		t.Fatalf("GetLatestRevision: %v", err)
+	}
+	if latest == nil || latest.Type != revision.RevisionTypeContentUpdate {
+		t.Fatalf("latest revision = %#v, want content revision", latest)
+	}
+	if latest.Title != "Renamed" || latest.Slug != "renamed" {
+		t.Fatalf("latest revision structure = %q/%q, want Renamed/renamed", latest.Title, latest.Slug)
+	}
+}
+
 func TestUpdatePageUseCase_TitleOnlyWithUnchangedContentCreatesStructureRevision(t *testing.T) {
 	deps := newTestDeps(t)
 	createUC := pages.NewCreatePageUseCase(deps.tree, deps.slug, deps.orchestrator(), slog.Default(), nil)

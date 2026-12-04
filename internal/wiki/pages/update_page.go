@@ -3,6 +3,8 @@ package pages
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	sharederrors "github.com/perber/wiki/internal/core/shared/errors"
@@ -83,6 +85,7 @@ func (uc *UpdatePageUseCase) Execute(_ context.Context, in UpdatePageInput) (out
 	// Snapshot mutable fields before UpdateNode mutates the live tree node.
 	oldTitle := before.Title
 	oldContent := before.Content
+	oldTags, oldProperties := readPageMetadata(uc.tree, in.ID)
 
 	var subtreeIDs []string
 	if slugChanged {
@@ -113,16 +116,18 @@ func (uc *UpdatePageUseCase) Execute(_ context.Context, in UpdatePageInput) (out
 
 	contentChanged := oldContent != after.Content
 	titleChanged := oldTitle != after.Title
+	afterTags, afterProperties := readPageMetadata(uc.tree, in.ID)
 
 	event := pagesave.PageSaveEvent{
-		Operation:      pagesave.PageOperationUpdate,
-		UserID:         in.UserID,
-		After:          after,
-		OldPath:        oldPath,
-		OldTitle:       oldTitle,
-		ContentChanged: contentChanged,
-		SlugChanged:    slugChanged,
-		TitleChanged:   titleChanged,
+		Operation:       pagesave.PageOperationUpdate,
+		UserID:          in.UserID,
+		After:           after,
+		OldPath:         oldPath,
+		OldTitle:        oldTitle,
+		ContentChanged:  contentChanged,
+		MetadataChanged: !slices.Equal(oldTags, afterTags) || !maps.Equal(oldProperties, afterProperties),
+		SlugChanged:     slugChanged,
+		TitleChanged:    titleChanged,
 	}
 
 	if slugChanged {

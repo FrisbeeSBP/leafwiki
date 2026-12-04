@@ -612,6 +612,67 @@ func TestTreeService_UpdateNode_TitleOnly_SyncsFrontmatterIfFileExists(t *testin
 	}
 }
 
+func TestUpdateNode_MetadataOnlyWritesFrontmatter(t *testing.T) {
+	svc, _ := newLoadedService(t)
+	id, err := svc.CreateNode("system", nil, "Page", "page", ptrKind(NodeKindPage))
+	if err != nil {
+		t.Fatalf("CreateNode: %v", err)
+	}
+
+	body := "original body"
+	if err := svc.UpdateNode(UpdateNodeInput{
+		UserID: "system", ID: *id, Title: "Page", Slug: "page", Content: &body,
+		ExpectedVersion: VersionUnchecked, Tags: []string{"old"}, Properties: map[string]string{"version": "1"},
+	}); err != nil {
+		t.Fatalf("UpdateNode(initial): %v", err)
+	}
+	if err := svc.UpdateNode(UpdateNodeInput{
+		UserID: "system", ID: *id, Title: "Page", Slug: "page", Content: nil,
+		ExpectedVersion: VersionUnchecked, Tags: []string{"new"}, Properties: map[string]string{"version": "2"},
+	}); err != nil {
+		t.Fatalf("UpdateNode(metadata only): %v", err)
+	}
+
+	raw, err := svc.ReadPageRaw(*id)
+	if err != nil {
+		t.Fatalf("ReadPageRaw: %v", err)
+	}
+	fm, _, has, err := markdown.ParseFrontmatter(raw)
+	if err != nil || !has {
+		t.Fatalf("ParseFrontmatter: has=%v err=%v", has, err)
+	}
+	if got, ok := fm.ExtraFields["tags"].([]interface{}); !ok || len(got) != 1 || got[0] != "new" {
+		t.Fatalf("frontmatter tags = %#v, want [new]", fm.ExtraFields["tags"])
+	}
+	if got := fm.ExtraFields["version"]; got != "2" {
+		t.Fatalf("frontmatter version = %#v, want %q", got, "2")
+	}
+
+	if err := svc.UpdateNode(UpdateNodeInput{
+		UserID: "system", ID: *id, Title: "Page", Slug: "page", Content: nil,
+		ExpectedVersion: VersionUnchecked, Tags: []string{}, Properties: map[string]string{},
+	}); err != nil {
+		t.Fatalf("UpdateNode(clear metadata): %v", err)
+	}
+	raw, err = svc.ReadPageRaw(*id)
+	if err != nil {
+		t.Fatalf("ReadPageRaw after clear: %v", err)
+	}
+	fm, body, has, err = markdown.ParseFrontmatter(raw)
+	if err != nil || !has {
+		t.Fatalf("ParseFrontmatter after clear: has=%v err=%v", has, err)
+	}
+	if got, ok := fm.ExtraFields["tags"].([]interface{}); !ok || len(got) != 0 {
+		t.Fatalf("frontmatter tags after clear = %#v, want empty list", fm.ExtraFields["tags"])
+	}
+	if _, exists := fm.ExtraFields["version"]; exists {
+		t.Fatalf("version property should be removed, got %#v", fm.ExtraFields["version"])
+	}
+	if body != "original body" {
+		t.Fatalf("body after metadata-only updates = %q, want %q", body, "original body")
+	}
+}
+
 func TestTreeService_UpdateNode_SlugRename_RenamesOnDisk(t *testing.T) {
 	svc, tmpDir := newLoadedService(t)
 

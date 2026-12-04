@@ -90,6 +90,13 @@ func newRevisionsRouter(t *testing.T, opts httpinternal.RouterOptions) *revision
 	}
 	// The asset is written after rev1, so rev1 has no assets and rev2 adds one.
 	setContent(rev2Content)
+	if err := ts.UpdateNode(tree.UpdateNodeInput{
+		UserID: "system", ID: f.pageID, Title: "Page", Slug: "page", Content: nil,
+		ExpectedVersion: tree.VersionUnchecked, Tags: []string{"release"},
+		Properties: map[string]string{"version": "2"},
+	}); err != nil {
+		t.Fatalf("UpdateNode(metadata): %v", err)
+	}
 	assetDir := filepath.Join(dir, "assets", f.pageID)
 	if err := os.MkdirAll(assetDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
@@ -177,7 +184,7 @@ var (
 	revisionAllowedKeys  = map[string]bool{
 		"id": true, "pageId": true, "parentId": true, "type": true, "authorId": true, "author": true,
 		"createdAt": true, "title": true, "slug": true, "kind": true, "path": true, "contentHash": true,
-		"assetManifestHash": true, "pageCreatedAt": true, "pageUpdatedAt": true, "creatorId": true,
+		"tags": true, "properties": true, "assetManifestHash": true, "pageCreatedAt": true, "pageUpdatedAt": true, "creatorId": true,
 		"lastAuthorId": true, "summary": true,
 	}
 )
@@ -359,6 +366,16 @@ func TestRevisionRoutes_Get(t *testing.T) {
 			t.Fatalf("assets = %s, want one", body["assets"])
 		}
 		test_utils.AssertJSONObjectShape(t, assets[0], map[string]string{"name": "string", "sha256": "string", "sizeBytes": "number", "mimeType": "string"})
+		var rev map[string]json.RawMessage
+		if err := json.Unmarshal(body["revision"], &rev); err != nil {
+			t.Fatalf("decode revision metadata %s: %v", body["revision"], err)
+		}
+		if got := string(rev["tags"]); got != `["release"]` {
+			t.Errorf("revision tags = %s, want [release]", got)
+		}
+		if got := string(rev["properties"]); got != `{"version":"2"}` {
+			t.Errorf("revision properties = %s, want version=2", got)
+		}
 	})
 	t.Run("unknown revision", func(t *testing.T) {
 		test_utils.AssertResponse(t, f.get(f.revisionsURL(f.pageID)+"/unknown", ""), http.StatusNotFound, storeNotFoundBody)

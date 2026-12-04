@@ -12,24 +12,26 @@ import (
 
 // RevisionResponse is the JSON representation of a revision.
 type RevisionResponse struct {
-	ID                string         `json:"id"`
-	PageID            string         `json:"pageId"`
-	ParentID          string         `json:"parentId,omitempty"`
-	Type              string         `json:"type"`
-	AuthorID          string         `json:"authorId"`
-	Author            *dto.UserLabel `json:"author,omitempty"`
-	CreatedAt         string         `json:"createdAt"`
-	Title             string         `json:"title"`
-	Slug              string         `json:"slug"`
-	Kind              string         `json:"kind"`
-	Path              string         `json:"path"`
-	ContentHash       string         `json:"contentHash"`
-	AssetManifestHash string         `json:"assetManifestHash"`
-	PageCreatedAt     string         `json:"pageCreatedAt,omitempty"`
-	PageUpdatedAt     string         `json:"pageUpdatedAt,omitempty"`
-	CreatorID         string         `json:"creatorId,omitempty"`
-	LastAuthorID      string         `json:"lastAuthorId,omitempty"`
-	Summary           string         `json:"summary,omitempty"`
+	ID                string            `json:"id"`
+	PageID            string            `json:"pageId"`
+	ParentID          string            `json:"parentId,omitempty"`
+	Type              string            `json:"type"`
+	AuthorID          string            `json:"authorId"`
+	Author            *dto.UserLabel    `json:"author,omitempty"`
+	CreatedAt         string            `json:"createdAt"`
+	Title             string            `json:"title"`
+	Slug              string            `json:"slug"`
+	Kind              string            `json:"kind"`
+	Path              string            `json:"path"`
+	ContentHash       string            `json:"contentHash"`
+	Tags              []string          `json:"tags,omitempty"`
+	Properties        map[string]string `json:"properties,omitempty"`
+	AssetManifestHash string            `json:"assetManifestHash"`
+	PageCreatedAt     string            `json:"pageCreatedAt,omitempty"`
+	PageUpdatedAt     string            `json:"pageUpdatedAt,omitempty"`
+	CreatorID         string            `json:"creatorId,omitempty"`
+	LastAuthorID      string            `json:"lastAuthorId,omitempty"`
+	Summary           string            `json:"summary,omitempty"`
 }
 
 // RevisionAssetResponse is the JSON representation of a revision asset.
@@ -96,6 +98,8 @@ func toRevisionResponse(rev *revision.Revision, userResolver *coreauth.UserResol
 		Kind:              rev.Kind,
 		Path:              rev.Path,
 		ContentHash:       rev.ContentHash,
+		Tags:              rev.Tags,
+		Properties:        rev.Properties,
 		AssetManifestHash: rev.AssetManifestHash,
 		PageCreatedAt:     formatTime(rev.PageCreatedAt),
 		PageUpdatedAt:     formatTime(rev.PageUpdatedAt),

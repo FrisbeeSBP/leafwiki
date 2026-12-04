@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"mime"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -631,6 +633,8 @@ func (s *Service) RestoreRevision(pageID, revisionID, authorID string) error {
 		Slug:                beforeState.Slug,
 		Content:             &restoredContent,
 		ExpectedVersion:     tree.VersionUnchecked,
+		Tags:                rev.Tags,
+		Properties:          rev.Properties,
 		PreserveFrontmatter: restorePreserveFrontmatter,
 	}); err != nil {
 		return sharederrors.NewLocalizedError(
@@ -656,6 +660,8 @@ func (s *Service) RestoreRevision(pageID, revisionID, authorID string) error {
 			Slug:                beforeState.Slug,
 			Content:             &restoreRollbackContent,
 			ExpectedVersion:     tree.VersionUnchecked,
+			Tags:                beforeState.Tags,
+			Properties:          beforeState.Properties,
 			PreserveFrontmatter: rollbackPreserveFrontmatter,
 		}); rollbackErr != nil {
 			s.log.Warn("failed to rollback restored content", "pageID", pageID, "error", rollbackErr)
@@ -686,6 +692,8 @@ func (s *Service) RestoreRevision(pageID, revisionID, authorID string) error {
 			Slug:                beforeState.Slug,
 			Content:             &restoreRollbackContent,
 			ExpectedVersion:     tree.VersionUnchecked,
+			Tags:                beforeState.Tags,
+			Properties:          beforeState.Properties,
 			PreserveFrontmatter: rollbackPreserveFrontmatter,
 		}); rollbackErr != nil {
 			s.log.Warn("failed to rollback restored content", "pageID", pageID, "error", rollbackErr)
@@ -789,7 +797,25 @@ func (s *Service) recordContentUpdateForPage(page *tree.Page, authorID, summary 
 		return nil, false, err
 	}
 
-	if prev != nil && prev.ContentHash == state.ContentHash && prev.ExtraFrontmatterHash == state.ExtraFrontmatterHash {
+	previousTags, previousProperties := []string(nil), map[string]string(nil)
+	if prev != nil {
+		previousTags, previousProperties = prev.Tags, prev.Properties
+		if previousTags == nil || previousProperties == nil {
+			legacyTags, legacyProperties := revisionMetadata(prev.ExtraFrontmatter)
+			if previousTags == nil {
+				previousTags = legacyTags
+			}
+			if previousProperties == nil {
+				previousProperties = legacyProperties
+			}
+		}
+	}
+
+	if prev != nil &&
+		prev.ContentHash == state.ContentHash &&
+		prev.ExtraFrontmatterHash == state.ExtraFrontmatterHash &&
+		slices.Equal(previousTags, state.Tags) &&
+		maps.Equal(previousProperties, state.Properties) {
 		return prev, false, nil
 	}
 
@@ -809,6 +835,8 @@ func (s *Service) recordContentUpdateForPage(page *tree.Page, authorID, summary 
 		}
 		prev.ContentHash = contentHash
 		prev.AssetManifestHash = assetManifestHash
+		prev.Tags = state.Tags
+		prev.Properties = state.Properties
 		prev.ExtraFrontmatter = state.ExtraFrontmatter
 		prev.ExtraFrontmatterHash = state.ExtraFrontmatterHash
 		prev.Title = state.Title
@@ -871,6 +899,8 @@ func (s *Service) newRevision(t RevisionType, state *RevisionState, authorID, su
 		Kind:                 state.Kind,
 		Path:                 state.Path,
 		ContentHash:          state.ContentHash,
+		Tags:                 state.Tags,
+		Properties:           state.Properties,
 		ExtraFrontmatter:     state.ExtraFrontmatter,
 		ExtraFrontmatterHash: state.ExtraFrontmatterHash,
 		AssetManifestHash:    assetManifestHash,
@@ -896,6 +926,7 @@ func (s *Service) enrichStateWithExtraFrontmatter(pageID string, state *Revision
 	if err != nil {
 		return err
 	}
+	state.Tags, state.Properties = revisionMetadata(fm.ExtraFields)
 	if !has || len(fm.ExtraFields) == 0 {
 		state.ExtraFrontmatter = nil
 		state.ExtraFrontmatterHash = ""
@@ -909,6 +940,81 @@ func (s *Service) enrichStateWithExtraFrontmatter(pageID string, state *Revision
 	state.ExtraFrontmatter = fm.ExtraFields
 	state.ExtraFrontmatterHash = hash
 	return nil
+}
+
+func revisionMetadata(fields map[string]interface{}) ([]string, map[string]string) {
+	tags := []string{}
+	properties := map[string]string{}
+
+	for rawKey, value := range fields {
+		key := strings.TrimSpace(rawKey)
+		switch strings.ToLower(key) {
+		case "tags":
+			tags = normalizeRevisionTags(value)
+			continue
+		}
+		if markdown.IsSystemKey(key) {
+			continue
+		}
+		flattenRevisionProperty(key, value, properties, 0)
+	}
+
+	return tags, properties
+}
+
+func normalizeRevisionTags(value interface{}) []string {
+	var rawTags []string
+	switch values := value.(type) {
+	case []interface{}:
+		rawTags = make([]string, 0, len(values))
+		for _, item := range values {
+			if tag, ok := item.(string); ok {
+				rawTags = append(rawTags, tag)
+			}
+		}
+	case []string:
+		rawTags = values
+	default:
+		return []string{}
+	}
+
+	seen := make(map[string]struct{}, len(rawTags))
+	tags := make([]string, 0, len(rawTags))
+	for _, tag := range rawTags {
+		tag = strings.ToLower(strings.TrimSpace(tag))
+		if tag == "" {
+			continue
+		}
+		if _, exists := seen[tag]; exists {
+			continue
+		}
+		seen[tag] = struct{}{}
+		tags = append(tags, tag)
+	}
+	return tags
+}
+
+func flattenRevisionProperty(prefix string, value interface{}, properties map[string]string, depth int) {
+	if depth >= 20 {
+		return
+	}
+	switch v := value.(type) {
+	case string:
+		v = strings.TrimSpace(v)
+		if v != "" && !strings.ContainsRune(v, '\n') {
+			if _, exists := properties[prefix]; !exists {
+				properties[prefix] = v
+			}
+		}
+	case map[string]interface{}:
+		for childKey, childValue := range v {
+			childKey = strings.TrimSpace(childKey)
+			if childKey == "" || strings.HasPrefix(strings.ToLower(childKey), "leafwiki_") {
+				continue
+			}
+			flattenRevisionProperty(prefix+"."+childKey, childValue, properties, depth+1)
+		}
+	}
 }
 
 func hashExtraFrontmatter(extra map[string]interface{}) (string, error) {

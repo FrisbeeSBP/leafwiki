@@ -37,20 +37,21 @@ func (e *RevisionSideEffect) Apply(event PageSaveEvent) {
 		}
 
 	case PageOperationUpdate:
+		recordContentRev := event.ContentChanged || event.MetadataChanged
 		if event.SlugChanged {
 			for _, p := range event.AffectedPages {
-				if event.ContentChanged && p.ID == event.After.ID {
-					// Root page with content change: record content revision instead.
+				if recordContentRev && event.After != nil && p.ID == event.After.ID {
+					// Root page with content/metadata change: record content revision instead.
 					continue
 				}
 				e.recordStructure(p.ID, event.UserID, event.Operation)
 			}
-		} else if event.TitleChanged && !event.ContentChanged {
+		} else if event.TitleChanged && !recordContentRev {
 			if event.After != nil {
 				e.recordStructure(event.After.ID, event.UserID, event.Operation)
 			}
 		}
-		if event.ContentChanged && event.After != nil {
+		if recordContentRev && event.After != nil {
 			e.recordContent(event.After.ID, event.UserID, event.Summary, event.Operation)
 		}
 

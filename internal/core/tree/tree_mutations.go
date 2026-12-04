@@ -355,6 +355,14 @@ func (t *TreeService) UpdateNode(in UpdateNodeInput) error {
 			if upsertErr != nil {
 				return fmt.Errorf("could not upsert content: %w", upsertErr)
 			}
+		} else if !in.PreserveFrontmatter && (in.Tags != nil || in.Properties != nil) {
+			content, err := t.store.ReadPageContent(node)
+			if err != nil {
+				return fmt.Errorf("could not read content for metadata update: %w", err)
+			}
+			if err := t.store.UpsertContentAndMetadata(node, content, in.Tags, in.Properties); err != nil {
+				return fmt.Errorf("could not upsert metadata: %w", err)
+			}
 		}
 
 		// Rename slug on disk (must happen while node still has old slug)

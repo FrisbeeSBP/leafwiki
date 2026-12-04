@@ -27,6 +27,8 @@ type RevisionState struct {
 	Path                 string
 	Content              string
 	ContentHash          string
+	Tags                 []string
+	Properties           map[string]string
 	ExtraFrontmatter     map[string]interface{}
 	ExtraFrontmatterHash string
 	Assets               []AssetRef
@@ -50,6 +52,8 @@ type Revision struct {
 	Kind                 string                 `json:"kind"`
 	Path                 string                 `json:"path"`
 	ContentHash          string                 `json:"content_hash"`
+	Tags                 []string               `json:"tags,omitempty"`
+	Properties           map[string]string      `json:"properties,omitempty"`
 	ExtraFrontmatter     map[string]interface{} `json:"extra_frontmatter,omitempty"`
 	ExtraFrontmatterHash string                 `json:"extra_frontmatter_hash,omitempty"`
 	AssetManifestHash    string                 `json:"asset_manifest_hash"`
