@@ -138,74 +138,28 @@ export async function silentRenewToken(): Promise<boolean> {
 
   silentRenewPromise = (async () => {
     try {
-      const { authUrl, clientId, redirectUri } = getOAuthSettings()
+      const { authUrl, clientId } = getOAuthSettings()
       const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
 
-      // Fast path: refresh_token via HttpOnly cookie on auth domain
-      try {
-        const refreshForm = new URLSearchParams()
-        refreshForm.append('grant_type', 'refresh_token')
-        refreshForm.append('client_id', clientId)
+      // Refresh only this service's own session via its client_id-scoped cookie
+      const refreshForm = new URLSearchParams()
+      refreshForm.append('grant_type', 'refresh_token')
+      refreshForm.append('client_id', clientId)
 
-        const refreshRes = await fetch(`${authUrl}/api/auth/token`, {
-          method: 'POST',
-          credentials: 'include',
-          headers,
-          body: refreshForm.toString(),
-        })
-        if (refreshRes.ok) {
-          const data = (await refreshRes.json()) as { access_token?: string }
-          if (data?.access_token) {
-            await exchangeAccessTokenWithLeafWiki(data.access_token)
-            return true
-          }
+      const refreshRes = await fetch(`${authUrl}/api/auth/token`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: refreshForm.toString(),
+      })
+      if (refreshRes.ok) {
+        const data = (await refreshRes.json()) as { access_token?: string }
+        if (data?.access_token) {
+          await exchangeAccessTokenWithLeafWiki(data.access_token)
+          return true
         }
-      } catch {
-        // fall through to silent authorize
       }
-
-      // Fallback: silent PKCE authorize using active SSO session cookie
-      const codeVerifier = generateRandomString(128)
-      const codeChallenge = await generateCodeChallenge(codeVerifier)
-
-      const form = new URLSearchParams()
-      form.append('client_id', clientId)
-      form.append('redirect_uri', redirectUri)
-      form.append('code_challenge', codeChallenge)
-      form.append('code_challenge_method', 'S256')
-      form.append('scope', 'openid profile email')
-
-      const authRes = await fetch(`${authUrl}/api/auth/authorize`, {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: form.toString(),
-      })
-      if (!authRes.ok) return false
-
-      const authData = (await authRes.json()) as { code?: string }
-      if (!authData?.code) return false
-
-      const tokenForm = new URLSearchParams()
-      tokenForm.append('grant_type', 'authorization_code')
-      tokenForm.append('client_id', clientId)
-      tokenForm.append('redirect_uri', redirectUri)
-      tokenForm.append('code', authData.code)
-      tokenForm.append('code_verifier', codeVerifier)
-
-      const tokenRes = await fetch(`${authUrl}/api/auth/token`, {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: tokenForm.toString(),
-      })
-      if (!tokenRes.ok) return false
-
-      const tokenData = (await tokenRes.json()) as { access_token?: string }
-      if (!tokenData?.access_token) return false
-
-      await exchangeAccessTokenWithLeafWiki(tokenData.access_token)
-      return true
+      return false
     } catch {
       return false
     } finally {
