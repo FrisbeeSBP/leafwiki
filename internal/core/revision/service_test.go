@@ -1583,3 +1583,108 @@ func TestRecordContentUpdate_CoalescingGCsOldScopedBlob(t *testing.T) {
 		t.Fatalf("expected new scoped blob to exist at %s", newBlobPath)
 	}
 }
+
+func TestPruneAfterSave_LegalDocumentsAreNeverPruned(t *testing.T) {
+	storageDir := t.TempDir()
+	treeService := tree.NewTreeService(storageDir, tree.NewSlugService(nil))
+	if err := treeService.LoadTree(); err != nil {
+		t.Fatalf("LoadTree failed: %v", err)
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	service := NewService(storageDir, treeService, logger, ServiceOptions{MaxRevisions: 2})
+
+	// 1. Regular page should be pruned to maxRevisions=2
+	regularID := createRevisionTestPage(t, treeService, "Guide", "guide", "v1")
+	for i, text := range []string{"v1", "v2", "v3", "v4"} {
+		body := text
+		if i > 0 {
+			if err := treeService.UpdateNode(tree.UpdateNodeInput{
+				UserID:          "alice",
+				ID:              regularID,
+				Title:           "Guide",
+				Slug:            "guide",
+				Content:         &body,
+				ExpectedVersion: tree.VersionUnchecked,
+			}); err != nil {
+				t.Fatalf("UpdateNode regular failed: %v", err)
+			}
+		}
+		if _, _, err := service.RecordContentUpdate(regularID, "alice", text); err != nil {
+			t.Fatalf("RecordContentUpdate regular failed: %v", err)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	regularRevs, err := service.ListRevisions(regularID)
+	if err != nil {
+		t.Fatalf("ListRevisions regular failed: %v", err)
+	}
+	if len(regularRevs) != 2 {
+		t.Fatalf("expected regular page to be pruned to 2 revisions, got %d", len(regularRevs))
+	}
+
+	// 2. Legal document under policies/ with version & started_at must NEVER be pruned
+	sectionKind := tree.NodeKindSection
+	policiesSectionID, err := treeService.CreateNode("alice", nil, "Policies", "policies", &sectionKind)
+	if err != nil {
+		t.Fatalf("CreateNode section failed: %v", err)
+	}
+	pageKind := tree.NodeKindPage
+	legalID, err := treeService.CreateNode("alice", policiesSectionID, "Privacy Policy", "privacy", &pageKind)
+	if err != nil {
+		t.Fatalf("CreateNode legal page failed: %v", err)
+	}
+
+	versions := []struct {
+		version   string
+		startedAt string
+		content   string
+	}{
+		{"1.0.0", "01.01.2026", "Policy v1.0.0"},
+		{"1.1.0", "01.06.2026", "Policy v1.1.0"},
+		{"1.2.0", "01.10.2026", "Policy v1.2.0"},
+		{"2.0.0", "30.12.2026", "Policy v2.0.0"},
+	}
+
+	var firstRevID string
+	for i, v := range versions {
+		body := v.content
+		if err := treeService.UpdateNode(tree.UpdateNodeInput{
+			UserID:          "alice",
+			ID:              *legalID,
+			Title:           "Privacy Policy",
+			Slug:            "privacy",
+			Content:         &body,
+			ExpectedVersion: tree.VersionUnchecked,
+			Tags:            []string{"policy"},
+			Properties: map[string]string{
+				"version":    v.version,
+				"started_at": v.startedAt,
+			},
+		}); err != nil {
+			t.Fatalf("UpdateNode legal failed: %v", err)
+		}
+		rev, _, err := service.RecordContentUpdate(*legalID, "alice", v.version)
+		if err != nil {
+			t.Fatalf("RecordContentUpdate legal failed: %v", err)
+		}
+		if i == 0 {
+			firstRevID = rev.ID
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+
+	legalRevs, err := service.ListRevisions(*legalID)
+	if err != nil {
+		t.Fatalf("ListRevisions legal failed: %v", err)
+	}
+	if len(legalRevs) != 4 {
+		t.Fatalf("expected all 4 legal revisions to be preserved without pruning, got %d", len(legalRevs))
+	}
+	snap, err := service.GetRevisionSnapshot(*legalID, firstRevID)
+	if err != nil {
+		t.Fatalf("expected oldest legal revision %s to still be readable, got err=%v", firstRevID, err)
+	}
+	if snap.Revision.Properties["version"] != "1.0.0" || snap.Revision.Properties["started_at"] != "01.01.2026" {
+		t.Fatalf("unexpected revision properties: %+v", snap.Revision.Properties)
+	}
+}

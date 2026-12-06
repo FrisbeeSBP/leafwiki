@@ -109,8 +109,8 @@ func (r *Routes) handleOAuthExchange(rctx httpinternal.RouterContext) gin.Handle
 			return
 		}
 
-		// Enrich claims via OpenID Connect /api/auth/userinfo when avatar or name is missing from the access token.
-		if claims.AvatarURL == "" || claims.Name == "" {
+		// Enrich claims via OpenID Connect /api/auth/userinfo when avatar, name or email is missing from the access token.
+		if claims.AvatarURL == "" || claims.Name == "" || claims.Email == "" {
 			enrichOAuthClaimsFromUserInfo(c.Request.Context(), opts, rawToken, claims)
 		}
 		if claims.AvatarURL != "" && strings.HasPrefix(claims.AvatarURL, "/") {
@@ -204,6 +204,9 @@ func (r *Routes) handleOAuthUsersProxy(rctx httpinternal.RouterContext) gin.Hand
 			if oauthToken != "" {
 				req.Header.Set("Authorization", "Bearer "+oauthToken)
 			}
+			if adminSig := strings.TrimSpace(c.GetHeader("X-Admin-Signature")); adminSig != "" {
+				req.Header.Set("X-Admin-Signature", adminSig)
+			}
 			resp, err := client.Do(req)
 			if err != nil {
 				c.JSON(http.StatusBadGateway, gin.H{"error": "Failed to contact Frisbee OAuth API"})
@@ -228,6 +231,9 @@ func (r *Routes) handleOAuthUsersProxy(rctx httpinternal.RouterContext) gin.Hand
 		}
 		if oauthToken != "" {
 			req.Header.Set("Authorization", "Bearer "+oauthToken)
+		}
+		if adminSig := strings.TrimSpace(c.GetHeader("X-Admin-Signature")); adminSig != "" {
+			req.Header.Set("X-Admin-Signature", adminSig)
 		}
 		resp, err := client.Do(req)
 		if err != nil {

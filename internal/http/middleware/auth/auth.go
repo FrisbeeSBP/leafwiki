@@ -1,11 +1,29 @@
 package auth
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/perber/wiki/internal/core/auth"
 )
+
+const adminSigValidatorContextKey = "oauth_admin_sig_validator"
+
+// AdminSignatureValidator verifies 120-minute RS256 X-Admin-Signature headers.
+type AdminSignatureValidator interface {
+	ValidateAdminSignature(ctx context.Context, rawToken string) (*auth.AdminSignatureClaims, error)
+}
+
+// AttachAdminSignatureValidator stores the OAuth admin signature validator in Gin context.
+func AttachAdminSignatureValidator(v AdminSignatureValidator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if v != nil {
+			c.Set(adminSigValidatorContextKey, v)
+		}
+		c.Next()
+	}
+}
 
 const errUserNotAuthenticated = "User not authenticated"
 
@@ -88,6 +106,20 @@ func RequireAdmin(authDisabled bool) gin.HandlerFunc {
 		if !ok || !user.HasRole(auth.RoleAdmin) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Admin privileges required"})
 			return
+		}
+
+		if val, hasVal := c.Get(adminSigValidatorContextKey); hasVal && !IsAPIKeyAuth(c) {
+			if validator, ok := val.(AdminSignatureValidator); ok && validator != nil {
+				rawSig := c.GetHeader("X-Admin-Signature")
+				sigClaims, err := validator.ValidateAdminSignature(c.Request.Context(), rawSig)
+				if err != nil || sigClaims == nil || sigClaims.Sub != user.ID {
+					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+						"error": "Требуется действующая админ-сигнатура (пройдите подтверждение через OAuth)",
+						"code":  "ADMIN_SIGNATURE_REQUIRED",
+					})
+					return
+				}
+			}
 		}
 
 		c.Next()

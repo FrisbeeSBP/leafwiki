@@ -8,6 +8,145 @@ const OAUTH_STATE_KEY = 'frisbee_wiki_oauth_state'
 const OAUTH_VERIFIER_KEY = 'frisbee_wiki_oauth_verifier'
 const OAUTH_RETURN_TO_KEY = 'frisbee_wiki_oauth_return_to'
 
+const ADMIN_SIG_STORAGE_KEY = 'frisbee_wiki_admin_signature'
+const ADMIN_ELEVATE_STATE_KEY = 'frisbee_wiki_admin_elevate_state'
+const ADMIN_ELEVATE_VERIFIER_KEY = 'frisbee_wiki_admin_elevate_verifier'
+const ADMIN_ELEVATE_RETURN_TO_KEY = 'frisbee_wiki_admin_elevate_return_to'
+const ADMIN_ELEVATE_GUARD_KEY = 'frisbee_wiki_admin_elevate_ts'
+
+export interface AdminSignatureInfo {
+  signature: string
+  expiresAt: number
+  method: 'mtls' | 'totp'
+}
+
+let inMemoryAdminSig: AdminSignatureInfo | null = null
+
+export function getValidAdminSignature(): string | null {
+  if (!inMemoryAdminSig && typeof window !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem(ADMIN_SIG_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as AdminSignatureInfo
+        if (parsed?.signature && typeof parsed.expiresAt === 'number') {
+          inMemoryAdminSig = parsed
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  if (!inMemoryAdminSig) return null
+  const nowSec = Math.floor(Date.now() / 1000)
+  if (inMemoryAdminSig.expiresAt <= nowSec + 10) {
+    clearAdminSignature()
+    return null
+  }
+  return inMemoryAdminSig.signature
+}
+
+export function clearAdminSignature(): void {
+  inMemoryAdminSig = null
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.removeItem(ADMIN_SIG_STORAGE_KEY)
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function redirectToAdminElevation(returnTo?: string): Promise<void> {
+  if (typeof window === 'undefined') return
+  const now = Date.now()
+  try {
+    const last = Number(sessionStorage.getItem(ADMIN_ELEVATE_GUARD_KEY) || '0')
+    if (last && now - last < 2500) return
+    sessionStorage.setItem(ADMIN_ELEVATE_GUARD_KEY, String(now))
+  } catch {
+    // ignore
+  }
+
+  const { authUrl, clientId, redirectUri } = getOAuthSettings()
+  if (!authUrl || !clientId) {
+    throw new Error('OAuth не настроен (отсутствует oauthUrl или clientId)')
+  }
+
+  const state = generateRandomString(32)
+  const codeVerifier = generateRandomString(128)
+  const codeChallenge = await generateCodeChallenge(codeVerifier)
+
+  sessionStorage.setItem(ADMIN_ELEVATE_STATE_KEY, state)
+  sessionStorage.setItem(ADMIN_ELEVATE_VERIFIER_KEY, codeVerifier)
+  if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('/callback')) {
+    sessionStorage.setItem(ADMIN_ELEVATE_RETURN_TO_KEY, returnTo)
+  }
+
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    state,
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
+  })
+
+  window.location.href = `${authUrl}/admin-elevate?${params.toString()}`
+}
+
+export async function handleAdminElevateCallback(
+  adminCode: string,
+  state: string | null,
+): Promise<string> {
+  const { authUrl, clientId, redirectUri } = getOAuthSettings()
+  const expectedState = sessionStorage.getItem(ADMIN_ELEVATE_STATE_KEY)
+  const codeVerifier = sessionStorage.getItem(ADMIN_ELEVATE_VERIFIER_KEY)
+  const returnTo = sessionStorage.getItem(ADMIN_ELEVATE_RETURN_TO_KEY) || '/'
+
+  sessionStorage.removeItem(ADMIN_ELEVATE_STATE_KEY)
+  sessionStorage.removeItem(ADMIN_ELEVATE_VERIFIER_KEY)
+  sessionStorage.removeItem(ADMIN_ELEVATE_RETURN_TO_KEY)
+  sessionStorage.removeItem(ADMIN_ELEVATE_GUARD_KEY)
+
+  if (!expectedState || state !== expectedState) {
+    throw new Error('Несовпадение параметра state при подтверждении прав администратора')
+  }
+  if (!codeVerifier) {
+    throw new Error('Отсутствует PKCE code_verifier для админ-подтверждения')
+  }
+
+  const res = await fetch(`${authUrl}/api/auth/admin/exchange`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      admin_code: adminCode,
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code_verifier: codeVerifier,
+    }),
+  })
+  if (!res.ok) {
+    throw new Error(`Не удалось получить админ-сигнатуру (${res.status})`)
+  }
+  const data = (await res.json()) as {
+    admin_signature?: string
+    expires_at?: number
+    method?: 'mtls' | 'totp'
+  }
+  if (!data?.admin_signature || !data?.expires_at) {
+    throw new Error('Сервер авторизации не вернул админ-сигнатуру')
+  }
+
+  const info: AdminSignatureInfo = {
+    signature: data.admin_signature,
+    expiresAt: data.expires_at,
+    method: data.method || 'totp',
+  }
+  inMemoryAdminSig = info
+  sessionStorage.setItem(ADMIN_SIG_STORAGE_KEY, JSON.stringify(info))
+  return returnTo.startsWith('/') ? returnTo : '/'
+}
+
 function getOAuthSettings() {
   const cfg = useConfigStore.getState()
   const authUrl = (

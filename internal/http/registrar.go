@@ -141,6 +141,9 @@ func (ctx RouterContext) APIAuthGroup(authService *coreauth.AuthService) *gin.Ro
 		authmiddleware.RequireAuth(authService, ctx.AuthCookies, ctx.Opts.AuthDisabled),
 		security.CSRFMiddleware(ctx.CSRFCookie),
 	)
+	if ctx.Opts.OAuthEnabled && ctx.Opts.OAuthValidator != nil {
+		g.Use(authmiddleware.AttachAdminSignatureValidator(ctx.Opts.OAuthValidator))
+	}
 	return g
 }
 

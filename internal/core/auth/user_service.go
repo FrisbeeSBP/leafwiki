@@ -600,38 +600,53 @@ func (s *UserService) UpsertOAuthUser(claims *OAuthClaims) (*User, error) {
 
 	avatarURL := strings.TrimSpace(claims.AvatarURL)
 
-	email := strings.TrimSpace(claims.Email)
+	rawEmail := strings.TrimSpace(claims.Email)
+	email := rawEmail
 	if email == "" {
 		email = fmt.Sprintf("%s@oauth.frisbee.local", claims.Sub)
+	}
+
+	// OAuth accounts take priority over legacy local accounts on username/email conflicts.
+	if username != "" {
+		if other, err := s.store.GetUserByUsername(username); err == nil && other != nil && other.ID != claims.Sub {
+			otherShort := other.ID
+			if len(otherShort) > 8 {
+				otherShort = otherShort[:8]
+			}
+			legacy := *other
+			legacy.Username = fmt.Sprintf("%s-legacy-%s", other.Username, otherShort)
+			if err := s.store.UpdateUser(&legacy); err != nil {
+				username = fmt.Sprintf("%s-%s", username, shortID)
+			}
+		}
+	}
+	if rawEmail != "" {
+		if other, err := s.store.GetUserByEmail(rawEmail); err == nil && other != nil && other.ID != claims.Sub {
+			legacy := *other
+			legacy.Email = fmt.Sprintf("legacy-%s@local.invalid", other.ID)
+			if err := s.store.UpdateUser(&legacy); err != nil {
+				email = fmt.Sprintf("%s+%s@oauth.frisbee.local", shortID, claims.Sub)
+			}
+		}
 	}
 
 	existing, err := s.store.GetUserByID(claims.Sub)
 	if err == nil && existing != nil {
 		updated := *existing
 		updated.Role = targetRole
-		updated.AvatarURL = avatarURL
-		if username != "" && username != existing.Username {
-			if other, err := s.store.GetUserByUsername(username); err != nil || other == nil || other.ID == existing.ID {
-				updated.Username = username
-			}
+		if avatarURL != "" {
+			updated.AvatarURL = avatarURL
 		}
-		if email != "" && email != existing.Email {
-			if other, err := s.store.GetUserByEmail(email); err != nil || other == nil || other.ID == existing.ID {
-				updated.Email = email
-			}
+		if username != "" && username != existing.Username {
+			updated.Username = username
+		}
+		if rawEmail != "" && rawEmail != existing.Email {
+			updated.Email = rawEmail
 		}
 		if err := s.store.UpdateUser(&updated); err != nil {
 			return nil, err
 		}
 		return &updated, nil
-	}
-
-	// Ensure unique username/email against any existing legacy accounts.
-	if other, err := s.store.GetUserByUsername(username); err == nil && other != nil {
-		username = fmt.Sprintf("%s-%s", username, shortID)
-	}
-	if other, err := s.store.GetUserByEmail(email); err == nil && other != nil {
-		email = fmt.Sprintf("%s+%s@oauth.frisbee.local", shortID, claims.Sub)
 	}
 
 	randomSecret, err := shared.GenerateUniqueID()

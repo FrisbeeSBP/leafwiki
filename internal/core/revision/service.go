@@ -76,14 +76,50 @@ func NewService(storageDir string, pages *tree.TreeService, logger *slog.Logger,
 	}
 }
 
+// isLegalDocumentRevision reports whether a revision belongs to a legal/policy
+// document whose revision history must be retained indefinitely without pruning.
+func isLegalDocumentRevision(rev *Revision) bool {
+	if rev == nil {
+		return false
+	}
+	hasPolicyTag := false
+	for _, rawTag := range rev.Tags {
+		tag := strings.ToLower(strings.TrimSpace(rawTag))
+		if tag == "not_policy" {
+			return false
+		}
+		if tag == "policy" || tag == "legal" {
+			hasPolicyTag = true
+		}
+	}
+	if hasPolicyTag {
+		return true
+	}
+	normalizedPath := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(rev.Path)), "/")
+	if normalizedPath == "policies" || strings.HasPrefix(normalizedPath, "policies/") {
+		return true
+	}
+	for rawKey, val := range rev.Properties {
+		key := strings.ToLower(strings.TrimSpace(rawKey))
+		if (key == "version" || key == "started_at") && strings.TrimSpace(val) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // pruneAfterSave removes the oldest revisions beyond the configured limit.
+// Legal/policy documents are exempt so accepted revisions are never erased.
 // Errors are non-fatal and only logged — a prune failure must not fail the save.
-func (s *Service) pruneAfterSave(pageID string) {
-	if s.maxRevisions <= 0 {
+func (s *Service) pruneAfterSave(rev *Revision) {
+	if s.maxRevisions <= 0 || rev == nil {
 		return
 	}
-	if err := s.store.PruneRevisions(pageID, s.maxRevisions); err != nil {
-		s.log.Warn("failed to prune old revisions", "pageID", pageID, "maxRevisions", s.maxRevisions, "error", err)
+	if isLegalDocumentRevision(rev) {
+		return
+	}
+	if err := s.store.PruneRevisions(rev.PageID, s.maxRevisions); err != nil {
+		s.log.Warn("failed to prune old revisions", "pageID", rev.PageID, "maxRevisions", s.maxRevisions, "error", err)
 	}
 }
 
@@ -211,7 +247,7 @@ func (s *Service) RecordAssetChange(pageID, authorID, summary string) (*Revision
 		return nil, false, err
 	}
 	s.assetManifestCache.Store(rev.PageID, assetManifestEntry{hash: savedManifestHash})
-	s.pruneAfterSave(rev.PageID)
+	s.pruneAfterSave(rev)
 
 	return rev, true, nil
 }
@@ -251,7 +287,7 @@ func (s *Service) RecordStructureChange(pageID, authorID, summary string) (*Revi
 	if err := s.store.SaveRevision(rev); err != nil {
 		return nil, false, err
 	}
-	s.pruneAfterSave(rev.PageID)
+	s.pruneAfterSave(rev)
 
 	return rev, true, nil
 }
@@ -876,7 +912,7 @@ func (s *Service) recordContentUpdateForPage(page *tree.Page, authorID, summary 
 	if err := s.store.SaveRevision(rev); err != nil {
 		return nil, false, err
 	}
-	s.pruneAfterSave(rev.PageID)
+	s.pruneAfterSave(rev)
 
 	return rev, true, nil
 }

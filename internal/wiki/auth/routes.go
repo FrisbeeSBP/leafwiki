@@ -284,6 +284,7 @@ func (r *Routes) handleMe(c *gin.Context) {
 		"username":    user.Username,
 		"email":       user.Email,
 		"role":        user.Role,
+		"avatarUrl":   user.AvatarURL,
 		"totpEnabled": user.TOTPEnabled,
 	})
 }

@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import {
   consumeOAuthReturnTo,
+  handleAdminElevateCallback,
   handleOAuthCallbackCode,
   redirectToOAuth,
 } from '@/lib/oauth/frisbeeOAuth'
@@ -24,8 +25,22 @@ export default function OAuthCallbackPage() {
       return
     }
 
+    const adminCode = searchParams.get('admin_code')
     const code = searchParams.get('code')
     const state = searchParams.get('state')
+
+    if (adminCode) {
+      void handleAdminElevateCallback(adminCode, state)
+        .then((returnTo) => {
+          window.location.replace(returnTo)
+        })
+        .catch((err: unknown) => {
+          const msg =
+            err instanceof Error ? err.message : 'Ошибка подтверждения прав администратора'
+          setError(msg)
+        })
+      return
+    }
 
     if (!code) {
       const next = searchParams.get('redirect') || undefined

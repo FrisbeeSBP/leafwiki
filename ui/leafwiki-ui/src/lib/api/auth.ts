@@ -1,4 +1,5 @@
 import i18next from '@/lib/i18n'
+import { clearAdminSignature, getValidAdminSignature, redirectToAdminElevation } from '@/lib/oauth/frisbeeOAuth'
 import { useConfigStore } from '@/stores/config'
 import { useSessionStore } from '@/stores/session'
 import { API_BASE_URL } from '../config'
@@ -245,6 +246,11 @@ export async function fetchWithAuth<T = unknown>(
     headers.set('Content-Type', 'application/json')
   }
 
+  const adminSig = getValidAdminSignature()
+  if (adminSig) {
+    headers.set('X-Admin-Signature', adminSig)
+  }
+
   const method = (options.method || 'GET').toUpperCase()
   if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
     const csrfToken = getCsrfTokenFromCookie()
@@ -325,6 +331,23 @@ export async function fetchWithAuth<T = unknown>(
       throw new ApiError(errorText || t('apiErrors.requestFailed'), res.status)
     }
 
+    if (
+      res.status === 403 &&
+      config.oauthEnabled &&
+      errorBody &&
+      typeof errorBody === 'object' &&
+      (errorBody as { code?: unknown }).code === 'ADMIN_SIGNATURE_REQUIRED'
+    ) {
+      clearAdminSignature()
+      if (typeof window !== 'undefined') {
+        void redirectToAdminElevation(window.location.pathname + window.location.search)
+      }
+      throw new ApiError(
+        stringField(errorBody, 'error') || 'Требуется подтверждение прав администратора',
+        res.status,
+      )
+    }
+
     throwIfStructuredError(errorBody)
 
     const message =
@@ -370,6 +393,7 @@ function shouldRefreshBeforeRequest(
 }
 
 async function clearSessionState(sessionLogout: () => Promise<void>) {
+  clearAdminSignature()
   await sessionLogout()
 }
 

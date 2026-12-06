@@ -35,6 +35,12 @@ type OAuthClaims struct {
 	BanReason string
 }
 
+// AdminSignatureClaims represents verified claims from a 120-minute RS256 X-Admin-Signature.
+type AdminSignatureClaims struct {
+	Sub string
+	AMR string
+}
+
 type jwksResponse struct {
 	Keys []jwkKey `json:"keys"`
 }
@@ -124,6 +130,49 @@ func (v *JWKSValidator) ValidateToken(ctx context.Context, rawToken string) (*OA
 		AvatarURL: strings.TrimSpace(avatarURL),
 		IsBanned:  isBanned,
 		BanReason: strings.TrimSpace(banReason),
+	}, nil
+}
+
+// ValidateAdminSignature verifies a 120-minute RS256 X-Admin-Signature token against JWKS.
+func (v *JWKSValidator) ValidateAdminSignature(ctx context.Context, rawToken string) (*AdminSignatureClaims, error) {
+	if v == nil || (v.primaryURL == "" && v.fallbackURL == "") {
+		return nil, ErrOAuthNotEnabled
+	}
+	rawToken = strings.TrimSpace(rawToken)
+	if rawToken == "" {
+		return nil, ErrOAuthTokenInvalid
+	}
+
+	claims := jwt.MapClaims{}
+	parsed, err := jwt.ParseWithClaims(rawToken, claims, func(token *jwt.Token) (any, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodRSA); !ok {
+			return nil, fmt.Errorf("%w: unexpected signing method %v", ErrOAuthTokenInvalid, token.Header["alg"])
+		}
+		kid, _ := token.Header["kid"].(string)
+		return v.resolveKey(ctx, kid)
+	}, jwt.WithValidMethods([]string{"RS256"}))
+	if err != nil || !parsed.Valid {
+		return nil, fmt.Errorf("%w: %v", ErrOAuthTokenInvalid, err)
+	}
+
+	typ, _ := claims["typ"].(string)
+	if typ != "admin-sig" {
+		return nil, fmt.Errorf("%w: unexpected token typ %q", ErrOAuthTokenInvalid, typ)
+	}
+	role, _ := claims["role"].(string)
+	if !strings.EqualFold(strings.TrimSpace(role), "admin") {
+		return nil, fmt.Errorf("%w: admin role missing", ErrOAuthTokenInvalid)
+	}
+	sub, _ := claims["sub"].(string)
+	sub = strings.TrimSpace(sub)
+	if sub == "" {
+		return nil, fmt.Errorf("%w: missing sub claim", ErrOAuthTokenInvalid)
+	}
+	amr, _ := claims["amr"].(string)
+
+	return &AdminSignatureClaims{
+		Sub: sub,
+		AMR: strings.TrimSpace(amr),
 	}, nil
 }
 
