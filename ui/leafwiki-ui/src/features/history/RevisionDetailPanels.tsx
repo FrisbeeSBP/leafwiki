@@ -6,6 +6,7 @@ import {
   type RevisionSnapshot,
 } from '@/lib/api/revisions'
 import { withBasePath } from '@/lib/routePath'
+import { useReadingCssVars } from '@/stores/readingSettings'
 import { Download, ExternalLink, FileText } from 'lucide-react'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -197,6 +198,7 @@ export function ChangesPanel({
 export function PreviewPanel({ snapshot }: { snapshot: RevisionSnapshot }) {
   const pageId = snapshot.revision.pageId
   const revisionId = snapshot.revision.id
+  const readingStyles = useReadingCssVars()
 
   const resolveAssetUrl = useCallback(
     (src: string) => {
@@ -217,15 +219,18 @@ export function PreviewPanel({ snapshot }: { snapshot: RevisionSnapshot }) {
   )
 
   return (
-    <div className="page-history__preview-panel custom-scrollbar">
-      <div className="page-history__preview-body">
+    <div
+      className="page-history__preview-panel custom-scrollbar"
+      style={readingStyles}
+    >
+      <article className="page-history__preview-body reading-surface">
         <MarkdownPreview
           content={snapshot.content}
           path={snapshot.revision.path}
           resolveAssetUrl={resolveAssetUrl}
           enableHeadlineLinks={false}
         />
-      </div>
+      </article>
     </div>
   )
 }

@@ -3,9 +3,11 @@
    and generic pre/code styling do not interfere with syntax highlighting. */
 
 .page-viewer__content .inline-code,
-.markdown-editor__preview .inline-code {
+.markdown-editor__preview .inline-code,
+.page-history__preview-body .inline-code {
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;
+  font-family: var(--font-mono);
   /* `em`, not `rem`: inline code must track the size of its surroundings, so
      it grows with the heading it sits in (#1743) while keeping the same share
      of the surrounding text as in body copy. */
@@ -24,7 +26,9 @@
 .page-viewer__content .inline-code::before,
 .page-viewer__content .inline-code::after,
 .markdown-editor__preview .inline-code::before,
-.markdown-editor__preview .inline-code::after {
+.markdown-editor__preview .inline-code::after,
+.page-history__preview-body .inline-code::before,
+.page-history__preview-body .inline-code::after {
   content: none;
 }
 
@@ -72,13 +76,15 @@
 }
 
 :root:not(.dark) .page-viewer__content .inline-code,
-:root:not(.dark) .markdown-editor__preview .inline-code {
+:root:not(.dark) .markdown-editor__preview .inline-code,
+:root:not(.dark) .page-history__preview-body .inline-code {
   background: var(--surface-alt) !important;
   color: var(--foreground) !important;
 }
 
 :root:not(.dark) .page-viewer__content,
-:root:not(.dark) .markdown-editor__preview {
+:root:not(.dark) .markdown-editor__preview,
+:root:not(.dark) .page-history__preview-body {
   --hljs-foreground: #24292e;
   --hljs-background: #f8fafc;
   --hljs-keyword: #d73a49;
@@ -98,13 +104,15 @@
 }
 
 .dark .page-viewer__content .inline-code,
-.dark .markdown-editor__preview .inline-code {
+.dark .markdown-editor__preview .inline-code,
+.dark .page-history__preview-body .inline-code {
   background: var(--surface-border) !important;
   color: var(--foreground) !important;
 }
 
 .dark .page-viewer__content,
-.dark .markdown-editor__preview {
+.dark .markdown-editor__preview,
+.dark .page-history__preview-body {
   --hljs-foreground: #c9d1d9;
   --hljs-background: #111827;
   --hljs-keyword: #ff7b72;
@@ -134,7 +142,8 @@
 }
 
 .page-viewer__content code.hljs,
-.markdown-editor__preview code.hljs {
+.markdown-editor__preview code.hljs,
+.page-history__preview-body code.hljs {
   padding-left: 0 !important;
   padding-right: 0;
 }
@@ -263,6 +272,13 @@
   color: var(--hljs-foreground) !important;
   border: 1px solid color-mix(in oklab, var(--hljs-foreground) 10%, transparent);
   max-width: 100%;
+  font-family: var(--font-mono);
+}
+
+.page-viewer__content pre code,
+.markdown-editor__preview pre code,
+.page-history__preview-body pre code {
+  font-family: var(--font-mono);
 }
 
 .page-viewer__content .hljs,

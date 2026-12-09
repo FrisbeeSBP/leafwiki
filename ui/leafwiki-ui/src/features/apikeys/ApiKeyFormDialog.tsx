@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { CreateApiKeyResult } from '@/lib/api/apikeys'
+import type { ApiKeyRole, CreateApiKeyResult } from '@/lib/api/apikeys'
 import { handleFieldErrors } from '@/lib/handleFieldErrors'
 import { DIALOG_API_KEY_FORM } from '@/lib/registries'
 import { useApiKeyStore } from '@/stores/apikeys'
@@ -43,6 +43,7 @@ export function ApiKeyFormDialog() {
   const { t } = useTranslation('apikeys')
   const [name, setName] = useState('')
   const [userId, setUserId] = useState('')
+  const [role, setRole] = useState<ApiKeyRole>('viewer')
   const [expiresAt, setExpiresAt] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
@@ -59,11 +60,7 @@ export function ApiKeyFormDialog() {
       const created = await createApiKey({
         name,
         userId,
-        // Role is intentionally omitted — the create dialog only mints
-        // viewer-scoped keys for now (see Select removal below); the
-        // backend defaults to viewer when role is absent. Editor/admin
-        // roles are accepted by the API for direct use; whether to offer
-        // them in this dialog is a separate product decision.
+        role,
         expiresAt: toExpiresAtRFC3339(expiresAt),
       })
       toast.success(t('create.successToast'))
@@ -174,6 +171,22 @@ export function ApiKeyFormDialog() {
               ))}
             </SelectContent>
           </Select>
+          <Select
+            value={role}
+            onValueChange={(val) => {
+              setRole(val as ApiKeyRole)
+              setFieldErrors((prev) => ({ ...prev, role: '' }))
+            }}
+          >
+            <SelectTrigger data-testid="api-key-role-select">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="viewer">{t('role.viewer')}</SelectItem>
+              <SelectItem value="editor">{t('role.editor')}</SelectItem>
+              <SelectItem value="admin">{t('role.admin')}</SelectItem>
+            </SelectContent>
+          </Select>
           <FormInput
             label={t('create.expiresLabel')}
             name="expiresAt"
@@ -186,7 +199,6 @@ export function ApiKeyFormDialog() {
             error={fieldErrors.expiresAt}
             testid="api-key-expires-at"
           />
-          <p className="text-muted-foreground text-sm">{t('create.roleHelper')}</p>
         </div>
       )}
     </BaseDialog>

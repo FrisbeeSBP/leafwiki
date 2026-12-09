@@ -277,7 +277,7 @@ export default function MarkdownCodeEditor({
             height: '100%',
             backgroundColor: 'hsl(var(--surface-alt)) !important',
             fontSize: '13px !important', // gleiche Größe wie githubLight
-            fontFamily: 'monospace !important',
+            fontFamily: 'var(--font-mono) !important',
             color: 'hsl(var(--interface-text)) !important',
           },
           '.cm-editor': { height: '100%' },

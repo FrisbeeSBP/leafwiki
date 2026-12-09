@@ -3,6 +3,7 @@
 ------------------------------------------------------- */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -81,6 +82,9 @@
     'Noto Color Emoji', sans-serif;
   --font-geologica: 'Geologica Variable', sans-serif;
   --font-heading: var(--font-geologica);
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
 
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -3830,7 +3834,7 @@
 
   .code,
   pre {
-    font-family: 'Courier New', Courier, monospace !important;
+    font-family: var(--font-mono);
   }
 }
 
@@ -4462,11 +4466,18 @@ html.landing-scrollbar::-webkit-scrollbar-thumb:hover {
   margin-block: 0.6em;
 }
 
-.prose-entry ul[data-type='taskList'] li,
-.reading-surface li.task-list-item {
+.prose-entry ul[data-type='taskList'] li {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
+  list-style: none !important;
+  margin-block: 0.35em;
+}
+
+.reading-surface li.task-list-item {
+  position: relative;
+  display: block;
+  padding-inline-start: 1.65rem;
   list-style: none !important;
   margin-block: 0.35em;
 }
@@ -4511,7 +4522,19 @@ html.landing-scrollbar::-webkit-scrollbar-thumb:hover {
 }
 
 .reading-surface li.task-list-item > input[type='checkbox'] {
-  margin-top: 0.35em;
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.32em;
+  margin: 0;
+  cursor: default;
+  opacity: 1;
+}
+
+.reading-surface li.task-list-item > p:first-child > input[type='checkbox'] {
+  position: absolute;
+  inset-inline-start: -1.65rem;
+  top: 0.32em;
+  margin: 0;
   cursor: default;
   opacity: 1;
 }
@@ -4520,11 +4543,13 @@ html.landing-scrollbar::-webkit-scrollbar-thumb:hover {
   border-color: var(--primary);
 }
 
-.reading-surface li.task-list-item > input[type='checkbox'][data-interactive-task-checkbox='true'] {
+.reading-surface li.task-list-item > input[type='checkbox'][data-interactive-task-checkbox='true'],
+.reading-surface li.task-list-item > p:first-child > input[type='checkbox'][data-interactive-task-checkbox='true'] {
   cursor: pointer;
 }
 
-.reading-surface li.task-list-item > input[type='checkbox'][data-interactive-task-checkbox='true']:hover {
+.reading-surface li.task-list-item > input[type='checkbox'][data-interactive-task-checkbox='true']:hover,
+.reading-surface li.task-list-item > p:first-child > input[type='checkbox'][data-interactive-task-checkbox='true']:hover {
   border-color: var(--primary);
 }
 
@@ -4585,8 +4610,14 @@ html.landing-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: var(--muted);
   border-radius: 0.3rem;
   padding: 0.15em 0.38em;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.85em;
+}
+
+.reading-surface code,
+.reading-surface pre,
+.reading-surface pre code {
+  font-family: var(--font-mono);
 }
 
 .prose-entry pre {
@@ -4596,11 +4627,13 @@ html.landing-scrollbar::-webkit-scrollbar-thumb:hover {
   padding: 0.85rem 1rem;
   margin-block: 0.8em;
   overflow-x: auto;
+  font-family: var(--font-mono);
 }
 
 .prose-entry pre code {
   background-color: transparent;
   padding: 0;
+  font-family: var(--font-mono);
   font-size: 0.85em;
 }
 
