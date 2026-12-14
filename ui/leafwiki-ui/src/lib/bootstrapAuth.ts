@@ -2,6 +2,7 @@ import { useConfigStore } from '@/stores/config'
 import { useSessionStore } from '@/stores/session'
 import { useEffect } from 'react'
 import { ApiError, ensureRefresh, fetchMe } from './api/auth'
+import { silentRenewToken, syncOAuthProfile } from './oauth/frisbeeOAuth'
 
 export function useBootstrapAuth(enabled = true) {
   const setUser = useSessionStore((s) => s.setUser)
@@ -31,6 +32,12 @@ export function useBootstrapAuth(enabled = true) {
         if (oauthEnabled) {
           const user = await fetchMe()
           if (!cancelled) setUser(user)
+          // Automatically sync fresh OAuth user info (name, username, avatar, role)
+          // on every Wiki visit so revision history always reflects up-to-date author info.
+          const renewed = await silentRenewToken()
+          if (!renewed && user && !cancelled) {
+            await syncOAuthProfile()
+          }
         } else if (httpRemoteUserEnabled || !configLoadSucceeded) {
           const user = await fetchMe()
           if (!cancelled) setUser(user)

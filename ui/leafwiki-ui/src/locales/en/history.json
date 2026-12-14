@@ -91,11 +91,13 @@
     "restoreLoading": "Restoring...",
     "currentVersion": "Current version",
     "restore": "Restore",
+    "copyLink": "Copy link",
     "titleLabel": "Title",
     "slugLabel": "Slug",
     "emptyValue": "(empty)"
   },
   "chips": {
+    "semverVersion": "Version: {{version}}",
     "revisionSlug": "Revision slug: {{slug}}",
     "currentSlug": "Current slug: {{slug}}",
     "assetChangesCount_one": "{{count}} asset changed",
@@ -103,8 +105,17 @@
     "assetsCount_one": "{{count}} asset",
     "assetsCount_other": "{{count}} assets"
   },
+  "standalone": {
+    "outdatedTitle": "You are viewing an older version of this document from {{date}}",
+    "outdatedDescription": "This document has been updated since then. The latest version may contain important changes.",
+    "outdatedDescriptionWithVersion": "Version {{version}} from {{date}}. This document has been updated since then.",
+    "openLatest": "Open latest version",
+    "openPage": "Open document"
+  },
   "toasts": {
     "restoreSuccess": "Revision restored",
-    "restoreErrorFallback": "Failed to restore revision"
+    "restoreErrorFallback": "Failed to restore revision",
+    "copyLinkSuccess": "Revision link copied",
+    "copyLinkError": "Failed to copy link"
   }
 }

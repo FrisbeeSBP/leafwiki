@@ -43,6 +43,7 @@ type Routes struct {
 	disableTOTP       *DisableTOTPUseCase
 	getTOTPStatus     *GetTOTPStatusUseCase
 	authService       *coreauth.AuthService
+	userResolver      *coreauth.UserResolver
 
 	requestPasswordReset *RequestPasswordResetUseCase
 	confirmPasswordReset *ConfirmPasswordResetUseCase
@@ -68,6 +69,7 @@ type RoutesConfig struct {
 	DisableTOTP       *DisableTOTPUseCase
 	GetTOTPStatus     *GetTOTPStatusUseCase
 	AuthService       *coreauth.AuthService
+	UserResolver      *coreauth.UserResolver
 
 	RequestPasswordReset *RequestPasswordResetUseCase
 	ConfirmPasswordReset *ConfirmPasswordResetUseCase
@@ -94,6 +96,7 @@ func NewRoutes(cfg RoutesConfig) *Routes {
 		disableTOTP:       cfg.DisableTOTP,
 		getTOTPStatus:     cfg.GetTOTPStatus,
 		authService:       cfg.AuthService,
+		userResolver:      cfg.UserResolver,
 
 		requestPasswordReset: cfg.RequestPasswordReset,
 		confirmPasswordReset: cfg.ConfirmPasswordReset,
@@ -153,6 +156,9 @@ func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 	sessionOnly := authmw.RequireCookieSession()
 
 	authGroup.POST("/auth/logout", sessionOnly, r.handleLogout(ctx))
+	if opts.OAuthEnabled {
+		authGroup.POST("/auth/oauth/sync", sessionOnly, r.handleOAuthSync(ctx))
+	}
 	authGroup.GET("/auth/oauth/users", authmw.RequireAdmin(opts.AuthDisabled), r.handleOAuthUsersProxy(ctx))
 
 	authGroup.POST("/users", sessionOnly, authmw.RequireAdmin(opts.AuthDisabled), r.handleCreateUser)

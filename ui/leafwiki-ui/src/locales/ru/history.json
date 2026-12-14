@@ -91,11 +91,13 @@
     "restoreLoading": "Восстановление...",
     "currentVersion": "Текущая версия",
     "restore": "Восстановить",
+    "copyLink": "Копировать ссылку",
     "titleLabel": "Заголовок",
     "slugLabel": "Слаг",
     "emptyValue": "(пусто)"
   },
   "chips": {
+    "semverVersion": "Версия: {{version}}",
     "revisionSlug": "Слаг ревизии: {{slug}}",
     "currentSlug": "Текущий слаг: {{slug}}",
     "assetChangesCount_one": "{{count}} вложение изменено",
@@ -103,8 +105,17 @@
     "assetsCount_one": "{{count}} вложение",
     "assetsCount_other": "{{count}} вложений"
   },
+  "standalone": {
+    "outdatedTitle": "Вы просматриваете устаревшую версию документа от {{date}}",
+    "outdatedDescription": "С тех пор документ был обновлён. Актуальная версия может содержать важные изменения.",
+    "outdatedDescriptionWithVersion": "Версия {{version}} от {{date}}. С тех пор документ был обновлён.",
+    "openLatest": "Открыть актуальную версию",
+    "openPage": "Открыть документ"
+  },
   "toasts": {
     "restoreSuccess": "Ревизия восстановлена",
-    "restoreErrorFallback": "Не удалось восстановить ревизию"
+    "restoreErrorFallback": "Не удалось восстановить ревизию",
+    "copyLinkSuccess": "Ссылка на ревизию скопирована",
+    "copyLinkError": "Не удалось скопировать ссылку"
   }
 }

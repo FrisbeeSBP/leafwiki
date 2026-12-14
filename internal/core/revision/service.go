@@ -855,7 +855,8 @@ func (s *Service) recordContentUpdateForPage(page *tree.Page, authorID, summary 
 		return prev, false, nil
 	}
 
-	if s.shouldCoalesce(prev, authorID) {
+	versionChanged := strings.TrimSpace(previousProperties["version"]) != strings.TrimSpace(state.Properties["version"])
+	if !versionChanged && s.shouldCoalesce(prev, authorID) {
 		s.log.Debug("coalescing revision", "pageID", page.ID, "revisionID", prev.ID, "authorID", authorID)
 		oldHash := prev.ContentHash
 		contentHash, err := s.store.SaveContentBlob(page.ID, []byte(state.Content))
@@ -1040,6 +1041,15 @@ func flattenRevisionProperty(prefix string, value interface{}, properties map[st
 		if v != "" && !strings.ContainsRune(v, '\n') {
 			if _, exists := properties[prefix]; !exists {
 				properties[prefix] = v
+			}
+		}
+	case int, int64, uint64, float64:
+		if strings.EqualFold(prefix, "version") {
+			s := strings.TrimSpace(fmt.Sprint(v))
+			if s != "" {
+				if _, exists := properties[prefix]; !exists {
+					properties[prefix] = s
+				}
 			}
 		}
 	case map[string]interface{}:

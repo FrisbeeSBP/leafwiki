@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/perber/wiki/internal/core/markdown"
@@ -66,6 +67,15 @@ func flattenMetadataEntryDepth(prefix string, value interface{}, properties map[
 		if s != "" && !strings.ContainsRune(s, '\n') {
 			if _, exists := properties[prefix]; !exists {
 				properties[prefix] = s
+			}
+		}
+	case int, int64, uint64, float64:
+		if strings.EqualFold(prefix, "version") {
+			s := strings.TrimSpace(fmt.Sprint(v))
+			if s != "" {
+				if _, exists := properties[prefix]; !exists {
+					properties[prefix] = s
+				}
 			}
 		}
 	case map[string]interface{}:

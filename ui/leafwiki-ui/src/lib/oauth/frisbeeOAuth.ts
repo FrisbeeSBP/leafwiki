@@ -1,4 +1,4 @@
-import type { AuthResponse } from '@/lib/api/auth'
+import { fetchWithAuth, type AuthResponse } from '@/lib/api/auth'
 import { API_BASE_URL } from '@/lib/config'
 import { useConfigStore } from '@/stores/config'
 import { useSessionStore } from '@/stores/session'
@@ -307,4 +307,23 @@ export async function silentRenewToken(): Promise<boolean> {
   })()
 
   return silentRenewPromise
+}
+
+export async function syncOAuthProfile(): Promise<boolean> {
+  if (typeof window === 'undefined') return false
+  try {
+    const data = await fetchWithAuth<{
+      synced?: boolean
+      user?: AuthResponse['user']
+    }>('/api/auth/oauth/sync', {
+      method: 'POST',
+    })
+    if (data?.synced && data.user) {
+      useSessionStore.getState().setUser(data.user)
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
 }

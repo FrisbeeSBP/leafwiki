@@ -2,9 +2,14 @@ import { Button } from '@/components/ui/button'
 import { ListViewItem } from '@/components/ListView'
 import { mapApiError, type ApiUiError } from '@/lib/api/errors'
 import { type Page } from '@/lib/api/pages'
-import { restoreRevision, type Revision } from '@/lib/api/revisions'
+import {
+  buildRevisionPermalinkPath,
+  extractRevisionSemver,
+  restoreRevision,
+  type Revision,
+} from '@/lib/api/revisions'
 import { createNavigationVisitState } from '@/lib/navigationVisit'
-import { buildHistoryUrl } from '@/lib/routePath'
+import { buildHistoryUrl, withBasePath } from '@/lib/routePath'
 import { useDateTimeFormat } from '@/lib/useDateTimeFormat'
 import { useIsMobile } from '@/lib/useIsMobile'
 import { useTreeStore } from '@/stores/tree'
@@ -20,7 +25,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { FileText, History, Loader2 } from 'lucide-react'
+import { Check, Copy, FileText, History, Loader2 } from 'lucide-react'
 import { useLinkStatusStore } from '../links/linkStatusStore'
 import { useViewerStore } from '../viewer/viewer'
 import { confirmRestoreRevision } from './restoreRevisionDialogState'
@@ -241,6 +246,11 @@ export function PageHistoryContent({
       revisionTriggerLabel(selectedRevision.type),
     ]
 
+    const semver = extractRevisionSemver(selectedRevision)
+    if (semver) {
+      result.unshift(t('chips.semverVersion', { version: semver }))
+    }
+
     if (pageSlug && pageSlug !== selectedRevision.slug) {
       result.unshift(t('chips.currentSlug', { slug: pageSlug }))
     }
@@ -347,6 +357,25 @@ export function PageHistoryContent({
     },
     [],
   )
+
+  const [copiedRevisionId, setCopiedRevisionId] = useState<string | null>(null)
+
+  const handleCopyRevisionLink = async (revisionId: string) => {
+    if (typeof window === 'undefined') return
+    const url = `${window.location.origin}${withBasePath(buildRevisionPermalinkPath(pageId, revisionId))}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedRevisionId(revisionId)
+      toast.success(t('toasts.copyLinkSuccess'))
+      window.setTimeout(() => {
+        setCopiedRevisionId((current) =>
+          current === revisionId ? null : current,
+        )
+      }, 1800)
+    } catch {
+      toast.error(t('toasts.copyLinkError'))
+    }
+  }
 
   const handleRestore = async () => {
     if (!selectedRevision || isSelectedRevisionLatest || restoreLoading) return
@@ -539,6 +568,7 @@ export function PageHistoryContent({
             <div className="history-sidebar__group-label">{group.label}</div>
             {group.revisions.map((revision) => {
               const selected = revision.id === selectedRevisionId
+              const semver = extractRevisionSemver(revision)
 
               return (
                 <ListViewItem
@@ -557,13 +587,22 @@ export function PageHistoryContent({
                     <div className="history-sidebar__item-title">
                       {revisionTitle(revision)}
                     </div>
-                    {revision.id === latestRevisionId ? (
-                      <RevisionBadge
-                        testId={`history-sidebar-revision-current-badge-${revision.id}`}
-                      >
-                        {t('list.activeVersionBadge')}
-                      </RevisionBadge>
-                    ) : null}
+                    <div className="flex items-center gap-1">
+                      {semver ? (
+                        <RevisionBadge
+                          testId={`history-sidebar-revision-semver-${revision.id}`}
+                        >
+                          {semver}
+                        </RevisionBadge>
+                      ) : null}
+                      {revision.id === latestRevisionId ? (
+                        <RevisionBadge
+                          testId={`history-sidebar-revision-current-badge-${revision.id}`}
+                        >
+                          {t('list.activeVersionBadge')}
+                        </RevisionBadge>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="history-sidebar__item-meta">
                     {authorLabel(revision)}
@@ -722,6 +761,23 @@ export function PageHistoryContent({
             </div>
 
             <div className="page-history__actions">
+              <Button
+                variant="outline"
+                disabled={!selectedRevision}
+                onClick={() =>
+                  selectedRevision &&
+                  void handleCopyRevisionLink(selectedRevision.id)
+                }
+                data-testid={`${testidPrefix}-copy-link`}
+              >
+                {selectedRevision &&
+                copiedRevisionId === selectedRevision.id ? (
+                  <Check className="mr-1.5 h-4 w-4" />
+                ) : (
+                  <Copy className="mr-1.5 h-4 w-4" />
+                )}
+                {t('header.copyLink')}
+              </Button>
               <Button
                 variant="default"
                 disabled={

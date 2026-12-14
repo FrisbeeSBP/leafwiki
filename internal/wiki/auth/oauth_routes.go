@@ -52,25 +52,21 @@ func enrichOAuthClaimsFromUserInfo(ctx context.Context, opts httpinternal.Router
 	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
 		return
 	}
-	if claims.Name == "" {
-		claims.Name = strings.TrimSpace(info.Name)
+	if n := strings.TrimSpace(info.Name); n != "" {
+		claims.Name = n
 	}
-	if claims.Username == "" {
-		if u := strings.TrimSpace(info.Username); u != "" {
-			claims.Username = u
-		} else {
-			claims.Username = strings.TrimSpace(info.PreferredUsername)
-		}
+	if u := strings.TrimSpace(info.Username); u != "" {
+		claims.Username = u
+	} else if pu := strings.TrimSpace(info.PreferredUsername); pu != "" {
+		claims.Username = pu
 	}
-	if claims.Email == "" {
-		claims.Email = strings.TrimSpace(info.Email)
+	if e := strings.TrimSpace(info.Email); e != "" {
+		claims.Email = e
 	}
-	if claims.AvatarURL == "" {
-		if a := strings.TrimSpace(info.AvatarURL); a != "" {
-			claims.AvatarURL = a
-		} else {
-			claims.AvatarURL = strings.TrimSpace(info.Picture)
-		}
+	if a := strings.TrimSpace(info.AvatarURL); a != "" {
+		claims.AvatarURL = a
+	} else if p := strings.TrimSpace(info.Picture); p != "" {
+		claims.AvatarURL = p
 	}
 }
 
@@ -109,10 +105,9 @@ func (r *Routes) handleOAuthExchange(rctx httpinternal.RouterContext) gin.Handle
 			return
 		}
 
-		// Enrich claims via OpenID Connect /api/auth/userinfo when avatar, name or email is missing from the access token.
-		if claims.AvatarURL == "" || claims.Name == "" || claims.Email == "" {
-			enrichOAuthClaimsFromUserInfo(c.Request.Context(), opts, rawToken, claims)
-		}
+		// Always refresh profile claims via OpenID Connect /api/auth/userinfo when available
+		// so updated names, usernames, emails and avatars propagate immediately.
+		enrichOAuthClaimsFromUserInfo(c.Request.Context(), opts, rawToken, claims)
 		if claims.AvatarURL != "" && strings.HasPrefix(claims.AvatarURL, "/") {
 			if base := strings.TrimRight(opts.OAuthURL, "/"); base != "" {
 				claims.AvatarURL = base + claims.AvatarURL
@@ -123,6 +118,9 @@ func (r *Routes) handleOAuthExchange(rctx httpinternal.RouterContext) gin.Handle
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create session from OAuth claims"})
 			return
+		}
+		if r.userResolver != nil {
+			_ = r.userResolver.Reload()
 		}
 
 		if _, err := rctx.CSRFCookie.Issue(c); err != nil {
@@ -147,6 +145,61 @@ func (r *Routes) handleOAuthExchange(rctx httpinternal.RouterContext) gin.Handle
 			"message":              "OAuth login successful",
 			"user":                 out.User,
 			"accessTokenExpiresAt": out.AccessTokenExpiresAt,
+		})
+	}
+}
+
+func (r *Routes) handleOAuthSync(rctx httpinternal.RouterContext) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		opts := rctx.Opts
+		if !opts.OAuthEnabled || opts.OAuthValidator == nil {
+			c.JSON(http.StatusOK, gin.H{"synced": false})
+			return
+		}
+
+		rawToken, err := c.Cookie(oauthAccessCookieName)
+		rawToken = strings.TrimSpace(rawToken)
+		if err != nil || rawToken == "" {
+			c.JSON(http.StatusOK, gin.H{"synced": false})
+			return
+		}
+
+		claims, err := opts.OAuthValidator.ValidateToken(c.Request.Context(), rawToken)
+		if err != nil {
+			if errors.Is(err, coreauth.ErrOAuthUserBanned) {
+				c.JSON(http.StatusForbidden, gin.H{"error": "Пользователь заблокирован", "is_banned": true})
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{"synced": false})
+			return
+		}
+
+		enrichOAuthClaimsFromUserInfo(c.Request.Context(), opts, rawToken, claims)
+		if claims.AvatarURL != "" && strings.HasPrefix(claims.AvatarURL, "/") {
+			if base := strings.TrimRight(opts.OAuthURL, "/"); base != "" {
+				claims.AvatarURL = base + claims.AvatarURL
+			}
+		}
+
+		updated, err := r.authService.UserService().UpsertOAuthUser(claims)
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{"synced": false})
+			return
+		}
+		if r.userResolver != nil {
+			_ = r.userResolver.Reload()
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"synced": true,
+			"user": coreauth.PublicUser{
+				ID:          updated.ID,
+				Username:    updated.Username,
+				Email:       updated.Email,
+				Role:        updated.Role,
+				AvatarURL:   updated.AvatarURL,
+				TOTPEnabled: updated.TOTPEnabled,
+			},
 		})
 	}
 }

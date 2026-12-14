@@ -2,20 +2,26 @@ import Page404 from '@/components/Page404'
 import { getPermalinkTarget } from '@/lib/api/pages'
 import { isPageNotFoundError } from '@/lib/api/errors'
 import { useProgressbarStore } from '@/features/progressbar/progressbarStore'
+import { useConfigStore } from '@/stores/config'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router'
+import RevisionViewerPage from './RevisionViewerPage'
 
 export default function PermalinkRedirect() {
   const { t } = useTranslation('page')
   const location = useLocation()
   const navigate = useNavigate()
-  const { id } = useParams<{ id: string }>()
+  const { id, slug: revisionOrSlug } = useParams<{ id: string; slug?: string }>()
+  const enableRevision = useConfigStore((s) => s.enableRevision)
   const setLoading = useProgressbarStore((s) => s.setLoading)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const shouldTryRevision = Boolean(id && revisionOrSlug && enableRevision)
+
   useEffect(() => {
+    if (shouldTryRevision) return
     let active = true
 
     const resolve = async () => {
@@ -63,7 +69,11 @@ export default function PermalinkRedirect() {
       active = false
       setLoading(false)
     }
-  }, [id, location.state, navigate, setLoading, t])
+  }, [id, location.state, navigate, setLoading, shouldTryRevision, t])
+
+  if (shouldTryRevision && id && revisionOrSlug) {
+    return <RevisionViewerPage pageId={id} revisionId={revisionOrSlug} />
+  }
 
   if (notFound) {
     return <Page404 />

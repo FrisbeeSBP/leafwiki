@@ -24,6 +24,28 @@ export type Revision = {
   creatorId?: string
   lastAuthorId?: string
   summary?: string
+  tags?: string[]
+  properties?: Record<string, string>
+}
+
+const SEMVER_RE =
+  /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/
+
+export function extractRevisionSemver(
+  revision?: Pick<Revision, 'properties'> | null,
+): string | null {
+  const raw = revision?.properties?.version?.trim()
+  if (!raw) return null
+  const match = SEMVER_RE.exec(raw)
+  if (!match) return null
+  return `v${match[1]}`
+}
+
+export function buildRevisionPermalinkPath(
+  pageId: string,
+  revisionId: string,
+): string {
+  return `/p/${encodeURIComponent(pageId)}/${encodeURIComponent(revisionId)}`
 }
 
 export type RevisionAsset = {

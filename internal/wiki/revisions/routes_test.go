@@ -454,8 +454,8 @@ func (f *revisionsFixture) readURLs() map[string]string {
 }
 
 // TestRevisionRoutes_Access pins the gate of all five reads: any signed-in
-// role, no anonymous read even with public access on (APIAuthGroup, not
-// APIReadGroup).
+// role, anonymous read when public access is on (APIReadGroup), and 401 when
+// anonymous without public access.
 func TestRevisionRoutes_Access(t *testing.T) {
 	anonymous := newRevisionsRouter(t, noSession)
 	public := newRevisionsRouter(t, publicRead)
@@ -468,7 +468,7 @@ func TestRevisionRoutes_Access(t *testing.T) {
 		wantCode int
 	}{
 		{"without a session", anonymous, false, http.StatusUnauthorized},
-		{"without a session and with public access", public, false, http.StatusUnauthorized},
+		{"without a session and with public access", public, false, http.StatusOK},
 		{"as viewer", anonymous, true, http.StatusOK},
 		{"with authentication disabled", authDisabled, false, http.StatusOK},
 	}

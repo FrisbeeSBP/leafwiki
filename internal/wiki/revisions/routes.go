@@ -9,7 +9,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/perber/wiki/internal/core/access"
 	coreauth "github.com/perber/wiki/internal/core/auth"
+	"github.com/perber/wiki/internal/core/tree"
 	httpinternal "github.com/perber/wiki/internal/http"
 	"github.com/perber/wiki/internal/http/dto"
 	authmw "github.com/perber/wiki/internal/http/middleware/auth"
@@ -32,7 +34,9 @@ type Routes struct {
 	restoreRevision  *RestoreRevisionUseCase
 	checkIntegrity   *CheckIntegrityUseCase
 	userResolver     *coreauth.UserResolver
+	treeService      *tree.TreeService
 	authService      *coreauth.AuthService
+	aclEnabled       bool
 }
 
 // RoutesConfig holds the dependencies required to build a Routes instance.
@@ -45,6 +49,7 @@ type RoutesConfig struct {
 	RestoreRevision  *RestoreRevisionUseCase
 	CheckIntegrity   *CheckIntegrityUseCase
 	UserResolver     *coreauth.UserResolver
+	TreeService      *tree.TreeService
 	AuthService      *coreauth.AuthService
 }
 
@@ -59,23 +64,78 @@ func NewRoutes(cfg RoutesConfig) *Routes {
 		restoreRevision:  cfg.RestoreRevision,
 		checkIntegrity:   cfg.CheckIntegrity,
 		userResolver:     cfg.UserResolver,
+		treeService:      cfg.TreeService,
 		authService:      cfg.AuthService,
 	}
+}
+
+func (r *Routes) findNodeByID(id string) *tree.PageNode {
+	if r.treeService == nil || strings.TrimSpace(id) == "" {
+		return nil
+	}
+	root := r.treeService.GetTree()
+	if root == nil {
+		return nil
+	}
+	if id == "root" {
+		return root
+	}
+	return findNodeRecursive(root, id)
+}
+
+func findNodeRecursive(node *tree.PageNode, id string) *tree.PageNode {
+	if node == nil {
+		return nil
+	}
+	if node.ID == id {
+		return node
+	}
+	for _, ch := range node.Children {
+		if found := findNodeRecursive(ch, id); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func (r *Routes) ensureCanReadPage(c *gin.Context, pageID string) bool {
+	if !r.aclEnabled || r.treeService == nil {
+		return true
+	}
+	node := r.findNodeByID(pageID)
+	if node == nil {
+		if access.IsAdmin(authmw.TryGetUser(c)) {
+			return true
+		}
+		respondWithRevisionStatusError(c, http.StatusNotFound, ErrCodeRevisionNotFound, errRevisionNotFoundUserMsg, "page %s not found", pageID)
+		return false
+	}
+	if !access.CanRead(authmw.TryGetUser(c), node) {
+		if authmw.TryGetUser(c) == nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
+		} else {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+		}
+		return false
+	}
+	return true
 }
 
 // RegisterRoutes implements RouteRegistrar.
 func (r *Routes) RegisterRoutes(ctx httpinternal.RouterContext) {
 	opts := ctx.Opts
+	r.aclEnabled = opts.OAuthEnabled
 
+	readGroup := ctx.APIReadGroup(r.authService)
 	authGroup := ctx.APIAuthGroup(r.authService)
 
 	// Revision routes are behind the EnableRevision feature flag.
 	if opts.EnableRevision {
-		authGroup.GET("/pages/:id/revisions", r.handleListRevisions)
-		authGroup.GET("/pages/:id/revisions/latest", r.handleGetLatestRevision)
-		authGroup.GET("/pages/:id/revisions/compare", r.handleCompareRevisions)
-		authGroup.GET("/pages/:id/revisions/:revisionId/assets/*name", r.handleGetRevisionAsset)
-		authGroup.GET("/pages/:id/revisions/:revisionId", r.handleGetRevision)
+		readGroup.GET("/pages/:id/revisions", r.handleListRevisions)
+		readGroup.GET("/pages/:id/revisions/latest", r.handleGetLatestRevision)
+		readGroup.GET("/pages/:id/revisions/compare", r.handleCompareRevisions)
+		readGroup.GET("/pages/:id/revisions/:revisionId/assets/*name", r.handleGetRevisionAsset)
+		readGroup.GET("/pages/:id/revisions/:revisionId", r.handleGetRevision)
 		authGroup.POST("/pages/:id/revisions/:revisionId/restore", authmw.RequireEditorOrAdmin(), r.handleRestoreRevision)
 	}
 
@@ -105,6 +165,9 @@ func (r *Routes) handleListRevisions(c *gin.Context) {
 	pageID := strings.TrimSpace(c.Param("id"))
 	if pageID == "" {
 		respondWithRevisionStatusError(c, http.StatusBadRequest, ErrCodeRevisionInvalidPageID, errPageIDRequiredUserMsg, errPageIDRequiredLogMsg)
+		return
+	}
+	if !r.ensureCanReadPage(c, pageID) {
 		return
 	}
 
@@ -160,6 +223,9 @@ func (r *Routes) handleGetRevision(c *gin.Context) {
 		respondWithRevisionStatusError(c, http.StatusBadRequest, ErrCodeRevisionInvalidRevisionID, "Revision ID is required", "revision id is required")
 		return
 	}
+	if !r.ensureCanReadPage(c, pageID) {
+		return
+	}
 
 	out, err := r.getRevision.Execute(c.Request.Context(), GetRevisionInput{PageID: pageID, RevisionID: revisionID})
 	if err != nil {
@@ -194,6 +260,9 @@ func (r *Routes) handleGetLatestRevision(c *gin.Context) {
 	pageID := strings.TrimSpace(c.Param("id"))
 	if pageID == "" {
 		respondWithRevisionStatusError(c, http.StatusBadRequest, ErrCodeRevisionInvalidPageID, errPageIDRequiredUserMsg, errPageIDRequiredLogMsg)
+		return
+	}
+	if !r.ensureCanReadPage(c, pageID) {
 		return
 	}
 
@@ -238,6 +307,9 @@ func (r *Routes) handleCompareRevisions(c *gin.Context) {
 	}
 	if baseRevisionID == "" || targetRevisionID == "" {
 		respondWithRevisionStatusError(c, http.StatusBadRequest, ErrCodeRevisionCompareInvalidRequest, "Revision compare request is invalid", "revision compare request for page %s is invalid", pageID)
+		return
+	}
+	if !r.ensureCanReadPage(c, pageID) {
 		return
 	}
 
@@ -288,6 +360,9 @@ func (r *Routes) handleGetRevisionAsset(c *gin.Context) {
 	}
 	if assetName == "" {
 		respondWithRevisionStatusError(c, http.StatusBadRequest, ErrCodeRevisionPreviewAssetInvalidName, "Revision asset name is invalid", "revision asset name for page %s revision %s is invalid", pageID, revisionID)
+		return
+	}
+	if !r.ensureCanReadPage(c, pageID) {
 		return
 	}
 

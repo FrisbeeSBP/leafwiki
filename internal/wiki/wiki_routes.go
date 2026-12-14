@@ -120,6 +120,7 @@ func (w *Wiki) buildAuthRoutes() *wikiauth.Routes {
 		DisableTOTP:       wikiauth.NewDisableTOTPUseCase(w.auth, w.metrics),
 		GetTOTPStatus:     wikiauth.NewGetTOTPStatusUseCase(w.auth),
 		AuthService:       w.auth,
+		UserResolver:      w.userResolver,
 
 		RequestPasswordReset: wikiauth.NewRequestPasswordResetUseCase(w.EmailTokenService),
 		ConfirmPasswordReset: wikiauth.NewConfirmPasswordResetUseCase(w.EmailTokenService),
@@ -152,6 +153,7 @@ func (w *Wiki) buildRevisionsRoutes() *wikirevisions.Routes {
 		RestoreRevision:  wikirevisions.NewRestoreRevisionUseCase(w.revision, w.tree, w.newPageOrchestrator(), w.log, w.metrics),
 		CheckIntegrity:   wikirevisions.NewCheckIntegrityUseCase(w.revision),
 		UserResolver:     w.userResolver,
+		TreeService:      w.tree,
 		AuthService:      w.auth,
 	})
 }
