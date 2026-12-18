@@ -6,7 +6,9 @@ e2e/node_modules/
 e2e/
 e2e-proxy/
 hacks/
+loadtest/
 test-results/
+ui/leafwiki-ui/dist/
 
 # Pre-built artefacts that the Dockerfile rebuilds from scratch
 dist/
