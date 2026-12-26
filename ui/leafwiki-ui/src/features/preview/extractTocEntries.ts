@@ -6,8 +6,25 @@ export type TocEntry = {
   id: string
 }
 
-function stripInlineMarkdown(text: string): string {
+function unescapeHtmlEntities(text: string): string {
   return text
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+}
+
+function stripInlineMarkdown(text: string): string {
+  const escapedChars: string[] = []
+  const protectedText = text.replace(/\\([\\`*_{}[\]()#+\-.!~|<>])/g, (_m, ch: string) => {
+    const token = `\u0000${escapedChars.length}\u0000`
+    escapedChars.push(ch)
+    return token
+  })
+
+  const stripped = protectedText
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<[^>]*>/g, '')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -16,7 +33,12 @@ function stripInlineMarkdown(text: string): string {
     .replace(/\[([^\]]*)\](?!\(|\[)/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/[*_]{1,3}([^*_]+)[*_]{1,3}/g, '$1')
-    .trim()
+
+  const restored = stripped.replace(/\u0000(\d+)\u0000/g, (_m, idx: string) => {
+    return escapedChars[Number(idx)] ?? ''
+  })
+
+  return unescapeHtmlEntities(restored).trim()
 }
 
 export function extractTocEntries(markdown: string): TocEntry[] {

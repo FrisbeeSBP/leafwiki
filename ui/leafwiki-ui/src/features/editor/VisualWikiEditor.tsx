@@ -28,6 +28,10 @@ import { NODE_KIND_SECTION, type PageNode } from '@/lib/api/pages'
 import { useIconPack } from '@/lib/iconPack'
 import { DIALOG_ASSET_MANAGER } from '@/lib/registries'
 import { cn } from '@/lib/utils'
+import {
+  applyViewerScrollAnchor,
+  type ViewScrollAnchor,
+} from '@/lib/viewEditScrollHandoff'
 import { useDialogsStore } from '@/stores/dialogs'
 import { useReadingCssVars } from '@/stores/readingSettings'
 import { useTreeStore } from '@/stores/tree'
@@ -117,6 +121,7 @@ type Props = {
   onChange: (newValue: string) => void
   pageId: string
   placeholder?: string
+  initialScrollAnchor?: ViewScrollAnchor | null
 }
 
 const VisualWikiEditor = forwardRef<MarkdownEditorRef, Props>(
@@ -126,6 +131,7 @@ const VisualWikiEditor = forwardRef<MarkdownEditorRef, Props>(
       onChange,
       pageId,
       placeholder = 'Начните писать текст статьи...',
+      initialScrollAnchor = null,
     },
     ref,
   ) {
@@ -146,6 +152,8 @@ const VisualWikiEditor = forwardRef<MarkdownEditorRef, Props>(
     const [, setSelectionTick] = useState(0)
     const lastEmittedMarkdownRef = useRef<string>(initialValue)
     const fileInputRef = useRef<HTMLInputElement | null>(null)
+    const canvasScrollRef = useRef<HTMLDivElement | null>(null)
+    const appliedScrollAnchorRef = useRef(false)
     const dummyViewRef = useRef(null)
 
     const wikiPages = useMemo(
@@ -219,6 +227,27 @@ const VisualWikiEditor = forwardRef<MarkdownEditorRef, Props>(
         emitUpdate: false,
       })
     }, [editor, initialValue, pageId])
+
+    // Apply view->edit scroll handoff once after TipTap mounts its content
+    useEffect(() => {
+      if (!editor || !initialScrollAnchor || appliedScrollAnchorRef.current) return
+      const scrollEl = canvasScrollRef.current
+      if (!scrollEl) return
+      appliedScrollAnchorRef.current = true
+      let frameOne = 0
+      let frameTwo = 0
+      frameOne = requestAnimationFrame(() => {
+        frameTwo = requestAnimationFrame(() => {
+          if (canvasScrollRef.current) {
+            applyViewerScrollAnchor(canvasScrollRef.current, initialScrollAnchor)
+          }
+        })
+      })
+      return () => {
+        cancelAnimationFrame(frameOne)
+        cancelAnimationFrame(frameTwo)
+      }
+    }, [editor, initialScrollAnchor])
 
     // Refresh custom phosphor icon node views once the icon pack finishes loading
     useEffect(() => {
@@ -955,6 +984,7 @@ const VisualWikiEditor = forwardRef<MarkdownEditorRef, Props>(
 
         {/* Visual WYSIWYG Canvas */}
         <div
+          ref={canvasScrollRef}
           className="min-h-0 flex-1 cursor-text overflow-y-auto px-5 py-6 md:px-10 md:py-8"
           style={readingStyles}
           onClick={() => editor?.commands.focus()}

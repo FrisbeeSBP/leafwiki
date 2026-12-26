@@ -30,6 +30,7 @@ import { hiddenPanelSectionIds } from '@/lib/panelSections'
 import { pinPage } from '@/lib/api/pages'
 import { createHotkeyDefinition } from '@/lib/shortcuts/shortcutCatalog'
 import { useScrollRestoration } from '@/lib/useScrollRestoration'
+import { captureViewerScrollAnchor } from '@/lib/viewEditScrollHandoff'
 import { cn } from '@/lib/utils'
 import {
   getParentWikiRoutePath,
@@ -117,8 +118,11 @@ export default function PageViewer() {
       window.print()
     }, []),
     editPage: useCallback(() => {
+      const viewScrollAnchor = captureViewerScrollAnchor(page?.path || '')
       clearViewer()
-      navigate(`/e/${page?.path || ''}`)
+      navigate(`/e/${page?.path || ''}`, {
+        state: viewScrollAnchor ? { viewScrollAnchor } : undefined,
+      })
     }, [page, navigate, clearViewer]),
     showHistory: useCallback(() => {
       navigate(buildHistoryUrl(page?.path || pathname), {

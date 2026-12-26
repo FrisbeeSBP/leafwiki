@@ -5,9 +5,13 @@ import { createNavigationVisitState } from '@/lib/navigationVisit'
 import { buildBrowserEditUrl } from '@/lib/routePath'
 import { DIALOG_LINK_INSERT } from '@/lib/registries'
 import { getWikiTargetRoutePath } from '@/lib/wikiPath'
+import {
+  consumeViewerScrollAnchor,
+  type ViewScrollAnchor,
+} from '@/lib/viewEditScrollHandoff'
 import { useDialogsStore } from '@/stores/dialogs'
 import { useTreeStore } from '@/stores/tree'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -24,10 +28,13 @@ export default function PageEditor() {
   const { t } = useTranslation('editor')
   const { '*': path } = useParams()
 
-  const { pathname } = useLocation()
+  const { pathname, state: routeState } = useLocation()
   const navigate = useNavigate()
   const editorRef = useRef<MarkdownEditorRef>(null)
   const skipNavigationGuardRef = useRef(false)
+  const consumedScrollPathRef = useRef<string | null>(null)
+  const [initialScrollAnchor, setInitialScrollAnchor] =
+    useState<ViewScrollAnchor | null>(null)
   const openDialog = useDialogsStore((s) => s.openDialog)
   const reloadTree = useTreeStore((s) => s.reloadTree)
   const savePage = usePageEditorStore((s) => s.savePage)
@@ -70,6 +77,15 @@ export default function PageEditor() {
     if (!initialPage?.id) return
     openNode(initialPage.id)
   }, [openNode, initialPage?.id])
+
+  // Consume view->edit scroll anchor once the target page is loaded
+  useEffect(() => {
+    if (!initialPage?.path) return
+    if (consumedScrollPathRef.current === initialPage.path) return
+    consumedScrollPathRef.current = initialPage.path
+    const anchor = consumeViewerScrollAnchor(initialPage.path, routeState)
+    setInitialScrollAnchor(anchor)
+  }, [initialPage?.path, routeState])
 
   // Reset the editor store on unmount so stale `page` data (and thus
   // currentEditorPageId reads elsewhere) doesn't outlive the editor session.
@@ -232,6 +248,7 @@ export default function PageEditor() {
               ref={editorRef}
               pageId={initialPage.id}
               initialValue={initialPage.content || ''}
+              initialScrollAnchor={initialScrollAnchor}
               onChange={handleEditorChange}
             />
           </>
